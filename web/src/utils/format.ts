@@ -1,9 +1,20 @@
-import type { BookingStatus } from '../types';
+import type { BookingStatus, CallbackStatus } from '../types';
 
 /** Turns an ISO date like 2027-11-20 into the German format 20.11.2027. */
 export function formatDate(isoDate: string): string {
   const [year, month, day] = isoDate.split('-');
   return `${day}.${month}.${year}`;
+}
+
+/** Turns a timestamp from the API into German date and time, like 28.11.2026, 15:30. */
+export function formatDateTime(timestamp: string): string {
+  return new Date(timestamp).toLocaleString('de-DE', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 }
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -25,6 +36,17 @@ const STATUS_LABELS: Record<BookingStatus, string> = {
 
 export function formatStatus(status: BookingStatus): string {
   return STATUS_LABELS[status];
+}
+
+const CALLBACK_STATUS_LABELS: Record<CallbackStatus, string> = {
+  offen: 'Offen',
+  erledigt: 'Erledigt',
+  nicht_erreicht: 'Nicht erreicht',
+};
+
+/** Turns a callback status like nicht_erreicht into its label. */
+export function formatCallbackStatus(status: CallbackStatus): string {
+  return CALLBACK_STATUS_LABELS[status];
 }
 
 /** Describes who is travelling, like "2 Erwachsene, 1 Kind, 1 Baby". Children and babies only appear if there are any. */

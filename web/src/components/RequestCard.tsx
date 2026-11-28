@@ -12,7 +12,7 @@ export function RequestCard({ request, onStatusChange }: RequestCardProps) {
   const [showDetails, setShowDetails] = useState(false);
   return (
     <article>
-      <h2>{formatCategory(request.category)}</h2>
+      <h3>{formatCategory(request.category)}</h3>
       <p>
         {formatDate(request.arrival)} bis {formatDate(request.departure)}
       </p>

@@ -16,3 +16,15 @@ export type BookingRequest = {
 };
 
 export type BookingStatus = 'offen' | 'bestaetigt' | 'abgelehnt';
+
+export type CallbackStatus = 'offen' | 'erledigt' | 'nicht_erreicht';
+
+export type Callback = {
+  id: number;
+  created_at: string;
+  name: string;
+  phone: string;
+  concern: string;
+  reachable: string | null;
+  status: CallbackStatus;
+};

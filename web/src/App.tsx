@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BookingRequestList } from './components/BookingRequestList';
 import { CallbackList } from './components/CallbackList';
+import { LoginForm } from './components/LoginForm';
 
 export function App() {
   const today = new Date().toLocaleDateString('de-DE');
@@ -28,7 +29,7 @@ export function App() {
       <p>Teambereich</p>
       <p>Heute ist {today}</p>
       {isCheckingSession && <p role="status">Anmeldung wird geprüft</p>}
-      {!isCheckingSession && !username && <p>Bitte anmelden.</p>}
+      {!isCheckingSession && !username && <LoginForm onLogin={setUsername} />}
       {username && (
         <>
           <BookingRequestList />

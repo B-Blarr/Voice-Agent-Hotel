@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { BookingRequestList } from './components/BookingRequestList';
 import { CallbackList } from './components/CallbackList';
 import { LoginForm } from './components/LoginForm';
+import { getCookie } from './utils/cookies';
 
 export function App() {
   const today = new Date().toLocaleDateString('de-DE');
@@ -23,6 +24,17 @@ export function App() {
     checkSession();
   }, []);
 
+  async function logout() {
+    const response = await fetch('/api/auth/logout/', {
+      method: 'POST',
+      headers: { 'X-CSRFToken': getCookie('csrftoken') ?? '' },
+    });
+    if (!response.ok) {
+      console.error(`Logging out failed with status ${response.status}`);
+    }
+    setUsername(null);
+  }
+
   return (
     <main>
       <h1>Hotel Elmblick</h1>
@@ -32,6 +44,10 @@ export function App() {
       {!isCheckingSession && !username && <LoginForm onLogin={setUsername} />}
       {username && (
         <>
+          <p>Angemeldet als {username}</p>
+          <button type="button" onClick={logout}>
+            Abmelden
+          </button>
           <BookingRequestList />
           <CallbackList />
         </>

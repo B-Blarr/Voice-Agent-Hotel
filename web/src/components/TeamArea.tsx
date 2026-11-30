@@ -83,7 +83,7 @@ export function TeamArea() {
         </nav>
       )}
       <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
-        <p className="mb-4 text-sm text-ink/70">{today}</p>
+        {username && <p className="mb-4 text-sm text-ink/70">{today}</p>}
         {isCheckingSession && (
           <p role="status" className="text-ink/70">
             Anmeldung wird geprüft

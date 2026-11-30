@@ -4,10 +4,14 @@ import { getCookie } from '../utils/cookies';
 import { formatCallbackStatus } from '../utils/format';
 import { CallbackCard } from './CallbackCard';
 
+type CallbackListProps = {
+  onSessionExpired: () => void;
+};
+
 const STATUS_FILTERS: CallbackStatus[] = ['offen', 'erledigt', 'nicht_erreicht'];
 
 /** Lists the callbacks of one status and lets the team switch the status filter. */
-export function CallbackList() {
+export function CallbackList({ onSessionExpired }: CallbackListProps) {
   const [callbacks, setCallbacks] = useState<Callback[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -19,6 +23,10 @@ export function CallbackList() {
       try {
         const response = await fetch(`/api/callbacks/?status=${statusFilter}`);
         if (ignore) {
+          return;
+        }
+        if (response.status === 403) {
+          onSessionExpired();
           return;
         }
         if (!response.ok) {
@@ -42,7 +50,7 @@ export function CallbackList() {
     return () => {
       ignore = true;
     };
-  }, [statusFilter]);
+  }, [statusFilter, onSessionExpired]);
 
   function selectFilter(status: CallbackStatus) {
     setStatusFilter(status);
@@ -60,6 +68,10 @@ export function CallbackList() {
       },
       body: JSON.stringify({ status }),
     });
+    if (response.status === 403) {
+      onSessionExpired();
+      return;
+    }
     if (!response.ok) {
       console.error(`Changing the status of callback ${id} failed with status ${response.status}`);
       setError('Der Status konnte nicht geändert werden.');

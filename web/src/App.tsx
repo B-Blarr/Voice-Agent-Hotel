@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { BookingRequestList } from './components/BookingRequestList';
 import { CallbackList } from './components/CallbackList';
 import { LoginForm } from './components/LoginForm';
@@ -8,6 +8,9 @@ export function App() {
   const today = new Date().toLocaleDateString('de-DE');
   const [username, setUsername] = useState<string | null>(null);
   const [isCheckingSession, setIsCheckingSession] = useState(true);
+  const handleSessionExpired = useCallback(() => {
+    setUsername(null);
+  }, []);
 
   useEffect(() => {
     async function checkSession() {
@@ -48,8 +51,8 @@ export function App() {
           <button type="button" onClick={logout}>
             Abmelden
           </button>
-          <BookingRequestList />
-          <CallbackList />
+          <BookingRequestList onSessionExpired={handleSessionExpired} />
+          <CallbackList onSessionExpired={handleSessionExpired} />
         </>
       )}
     </main>

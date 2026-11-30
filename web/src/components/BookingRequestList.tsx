@@ -4,10 +4,14 @@ import { getCookie } from '../utils/cookies';
 import { formatStatus } from '../utils/format';
 import { RequestCard } from './RequestCard';
 
+type BookingRequestListProps = {
+  onSessionExpired: () => void;
+};
+
 const STATUS_FILTERS: BookingStatus[] = ['offen', 'bestaetigt', 'abgelehnt'];
 
 /** Lists the booking requests of one status and lets the team switch the status filter. */
-export function BookingRequestList() {
+export function BookingRequestList({ onSessionExpired }: BookingRequestListProps) {
   const [requests, setRequests] = useState<BookingRequest[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -19,6 +23,10 @@ export function BookingRequestList() {
       try {
         const response = await fetch(`/api/booking-requests/?status=${statusFilter}`);
         if (ignore) {
+          return;
+        }
+        if (response.status === 403) {
+          onSessionExpired();
           return;
         }
         if (!response.ok) {
@@ -42,7 +50,7 @@ export function BookingRequestList() {
     return () => {
       ignore = true;
     };
-  }, [statusFilter]);
+  }, [statusFilter, onSessionExpired]);
 
   function selectFilter(status: BookingStatus) {
     setStatusFilter(status);
@@ -60,6 +68,10 @@ export function BookingRequestList() {
       },
       body: JSON.stringify({ status }),
     });
+    if (response.status === 403) {
+      onSessionExpired();
+      return;
+    }
     if (!response.ok) {
       console.error(
         `Changing the status of booking request ${id} failed with status ${response.status}`,

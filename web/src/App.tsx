@@ -4,13 +4,10 @@ import { TeamArea } from './components/TeamArea';
 
 export function App() {
   return (
-    <main>
-      <h1>Hotel Elmblick</h1>
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/team/*" element={<TeamArea />} />
-        <Route path="*" element={<p>Diese Seite gibt es nicht.</p>} />
-      </Routes>
-    </main>
+    <Routes>
+      <Route path="/" element={<HomePage />} />
+      <Route path="/team/*" element={<TeamArea />} />
+      <Route path="*" element={<p className="p-6">Diese Seite gibt es nicht.</p>} />
+    </Routes>
   );
 }

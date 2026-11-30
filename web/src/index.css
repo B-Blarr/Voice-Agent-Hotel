@@ -1,0 +1,27 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Alegreya Sans', system-ui, sans-serif;
+  --font-serif: 'Alegreya Variable', Georgia, serif;
+
+  --color-ink: #1c2420;
+  --color-limestone: #e8e1cf;
+  --color-limestone-300: #d4c9ae;
+  --color-forest-100: #dde7e1;
+  --color-forest-700: #2f5247;
+  --color-forest-900: #1d332d;
+  --color-ochre: #8a5d12;
+  --color-ochre-100: #f2e6cb;
+}
+
+body {
+  background-color: var(--color-limestone);
+  color: var(--color-ink);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-forest-700);
+  outline-offset: 2px;
+}

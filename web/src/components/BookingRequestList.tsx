@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { BookingRequest, BookingStatus } from '../types';
 import { getCookie } from '../utils/cookies';
 import { formatStatus } from '../utils/format';
+import { StatusFilter } from './StatusFilter';
 import { RequestCard } from './RequestCard';
 
 type BookingRequestListProps = {
@@ -84,27 +85,37 @@ export function BookingRequestList({ onSessionExpired }: BookingRequestListProps
 
   return (
     <section>
-      <h2>Buchungsanfragen</h2>
-      <div role="group" aria-label="Status">
-        {STATUS_FILTERS.map((status) => (
-          <button
-            key={status}
-            type="button"
-            aria-pressed={status === statusFilter}
-            onClick={() => selectFilter(status)}
-          >
-            {formatStatus(status)}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-serif text-2xl font-semibold text-forest-900">Buchungsanfragen</h2>
+        <StatusFilter
+          statuses={STATUS_FILTERS}
+          selected={statusFilter}
+          formatStatus={formatStatus}
+          onSelect={selectFilter}
+        />
       </div>
-      {isLoading && <p role="status">Die Buchungsanfragen werden geladen</p>}
-      {error && <p role="alert">{error}</p>}
-      {!isLoading && !error && requests.length === 0 && (
-        <p role="status">Es gibt keine Buchungsanfragen</p>
+      {isLoading && (
+        <p role="status" className="mt-6 text-ink/70">
+          Die Buchungsanfragen werden geladen
+        </p>
       )}
-      {requests.map((request) => (
-        <RequestCard key={request.id} request={request} onStatusChange={changeStatus} />
-      ))}
+      {error && (
+        <p role="alert" className="mt-6 rounded-md bg-red-50 px-4 py-3 text-red-900">
+          {error}
+        </p>
+      )}
+      {!isLoading && !error && requests.length === 0 && (
+        <p role="status" className="mt-6 text-ink/70">
+          Es gibt keine Buchungsanfragen
+        </p>
+      )}
+      {requests.length > 0 && (
+        <div className="mt-4 divide-y divide-limestone-300 rounded-lg border border-limestone-300 bg-white">
+          {requests.map((request) => (
+            <RequestCard key={request.id} request={request} onStatusChange={changeStatus} />
+          ))}
+        </div>
+      )}
     </section>
   );
 }

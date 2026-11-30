@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Callback, CallbackStatus } from '../types';
 import { getCookie } from '../utils/cookies';
 import { formatCallbackStatus } from '../utils/format';
+import { StatusFilter } from './StatusFilter';
 import { CallbackCard } from './CallbackCard';
 
 type CallbackListProps = {
@@ -82,27 +83,37 @@ export function CallbackList({ onSessionExpired }: CallbackListProps) {
 
   return (
     <section>
-      <h2>Rückrufe</h2>
-      <div role="group" aria-label="Status">
-        {STATUS_FILTERS.map((status) => (
-          <button
-            key={status}
-            type="button"
-            aria-pressed={status === statusFilter}
-            onClick={() => selectFilter(status)}
-          >
-            {formatCallbackStatus(status)}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-serif text-2xl font-semibold text-forest-900">Rückrufe</h2>
+        <StatusFilter
+          statuses={STATUS_FILTERS}
+          selected={statusFilter}
+          formatStatus={formatCallbackStatus}
+          onSelect={selectFilter}
+        />
       </div>
-      {isLoading && <p role="status">Die Rückrufe werden geladen</p>}
-      {error && <p role="alert">{error}</p>}
-      {!isLoading && !error && callbacks.length === 0 && (
-        <p role="status">Es gibt keine Rückrufe</p>
+      {isLoading && (
+        <p role="status" className="mt-6 text-ink/70">
+          Die Rückrufe werden geladen
+        </p>
       )}
-      {callbacks.map((callback) => (
-        <CallbackCard key={callback.id} callback={callback} onStatusChange={changeStatus} />
-      ))}
+      {error && (
+        <p role="alert" className="mt-6 rounded-md bg-red-50 px-4 py-3 text-red-900">
+          {error}
+        </p>
+      )}
+      {!isLoading && !error && callbacks.length === 0 && (
+        <p role="status" className="mt-6 text-ink/70">
+          Es gibt keine Rückrufe
+        </p>
+      )}
+      {callbacks.length > 0 && (
+        <div className="mt-4 divide-y divide-limestone-300 rounded-lg border border-limestone-300 bg-white">
+          {callbacks.map((callback) => (
+            <CallbackCard key={callback.id} callback={callback} onStatusChange={changeStatus} />
+          ))}
+        </div>
+      )}
     </section>
   );
 }

@@ -5,9 +5,17 @@ import { BookingRequestList } from './BookingRequestList';
 import { CallbackList } from './CallbackList';
 import { LoginForm } from './LoginForm';
 
+const TAB_CLASSES =
+  'border-b-2 border-transparent py-3 text-ink/70 hover:text-forest-900 aria-[current=page]:border-forest-700 aria-[current=page]:font-medium aria-[current=page]:text-forest-900';
+
 /** The team area behind the login, with one page for the booking requests and one for the callbacks. */
 export function TeamArea() {
-  const today = new Date().toLocaleDateString('de-DE');
+  const today = new Date().toLocaleDateString('de-DE', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
   const [username, setUsername] = useState<string | null>(null);
   const [isCheckingSession, setIsCheckingSession] = useState(true);
   const handleSessionExpired = useCallback(() => {
@@ -42,20 +50,47 @@ export function TeamArea() {
 
   return (
     <>
-      <p>Teambereich</p>
-      <p>Heute ist {today}</p>
-      {isCheckingSession && <p role="status">Anmeldung wird geprüft</p>}
-      {!isCheckingSession && !username && <LoginForm onLogin={setUsername} />}
+      <header className="bg-forest-900 text-white">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-end justify-between gap-x-6 gap-y-3 px-4 py-5 sm:px-6">
+          <div>
+            <h1 className="font-serif text-3xl font-semibold leading-none">Hotel Elmblick</h1>
+            <p className="mt-1 text-forest-100">Teambereich</p>
+          </div>
+          {username && (
+            <div className="flex items-center gap-3 text-sm">
+              <span className="text-forest-100">Angemeldet als {username}</span>
+              <button
+                type="button"
+                onClick={logout}
+                className="rounded-md border border-forest-100/40 px-3 py-1.5 font-medium hover:bg-forest-700"
+              >
+                Abmelden
+              </button>
+            </div>
+          )}
+        </div>
+      </header>
       {username && (
-        <>
-          <p>Angemeldet als {username}</p>
-          <button type="button" onClick={logout}>
-            Abmelden
-          </button>
-          <nav aria-label="Teambereich">
-            <NavLink to="requests">Buchungsanfragen</NavLink>
-            <NavLink to="callbacks">Rückrufe</NavLink>
-          </nav>
+        <nav aria-label="Teambereich" className="border-b border-limestone-300 bg-white">
+          <div className="mx-auto flex max-w-5xl gap-6 px-4 sm:px-6">
+            <NavLink to="/team/requests" className={TAB_CLASSES}>
+              Buchungsanfragen
+            </NavLink>
+            <NavLink to="/team/callbacks" className={TAB_CLASSES}>
+              Rückrufe
+            </NavLink>
+          </div>
+        </nav>
+      )}
+      <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
+        <p className="mb-4 text-sm text-ink/70">{today}</p>
+        {isCheckingSession && (
+          <p role="status" className="text-ink/70">
+            Anmeldung wird geprüft
+          </p>
+        )}
+        {!isCheckingSession && !username && <LoginForm onLogin={setUsername} />}
+        {username && (
           <Routes>
             <Route index element={<Navigate to="requests" replace />} />
             <Route
@@ -67,8 +102,8 @@ export function TeamArea() {
               element={<CallbackList onSessionExpired={handleSessionExpired} />}
             />
           </Routes>
-        </>
-      )}
+        )}
+      </main>
     </>
   );
 }

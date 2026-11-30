@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import type { SubmitEvent } from 'react';
 import { getCookie } from '../utils/cookies';
+import { Button } from './Button';
+
+const INPUT_CLASSES =
+  'mt-1 block w-full rounded-md border border-limestone-300 px-3 py-2 focus:border-forest-700';
 
 type LoginFormProps = {
   onLogin: (username: string) => void;
@@ -37,9 +41,12 @@ export function LoginForm({ onLogin }: LoginFormProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit}>
-      <h2>Anmelden</h2>
-      <label>
+    <form
+      onSubmit={handleSubmit}
+      className="mx-auto mt-6 max-w-sm rounded-lg border border-limestone-300 bg-white p-6"
+    >
+      <h2 className="font-serif text-2xl font-semibold text-forest-900">Anmelden</h2>
+      <label className="mt-5 block">
         Benutzername
         <input
           type="text"
@@ -47,9 +54,10 @@ export function LoginForm({ onLogin }: LoginFormProps) {
           value={username}
           onChange={(event) => setUsername(event.target.value)}
           required
+          className={INPUT_CLASSES}
         />
       </label>
-      <label>
+      <label className="mt-4 block">
         Passwort
         <input
           type="password"
@@ -57,10 +65,17 @@ export function LoginForm({ onLogin }: LoginFormProps) {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           required
+          className={INPUT_CLASSES}
         />
       </label>
-      {error && <p role="alert">{error}</p>}
-      <button type="submit">Anmelden</button>
+      {error && (
+        <p role="alert" className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-900">
+          {error}
+        </p>
+      )}
+      <Button type="submit" variant="primary" className="mt-6 w-full py-2">
+        Anmelden
+      </Button>
     </form>
   );
 }

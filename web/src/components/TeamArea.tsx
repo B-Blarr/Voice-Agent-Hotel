@@ -101,6 +101,10 @@ export function TeamArea() {
               path="callbacks"
               element={<CallbackList onSessionExpired={handleSessionExpired} />}
             />
+            <Route
+              path="*"
+              element={<p className="text-ink/75">Diese Seite gibt es im Teambereich nicht.</p>}
+            />
           </Routes>
         )}
       </main>

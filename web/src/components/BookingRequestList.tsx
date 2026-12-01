@@ -10,6 +10,11 @@ type BookingRequestListProps = {
 };
 
 const STATUS_FILTERS: BookingStatus[] = ['offen', 'bestaetigt', 'abgelehnt'];
+const STATUS_NOTICES: Record<BookingStatus, string> = {
+  offen: 'wieder geöffnet',
+  bestaetigt: 'bestätigt',
+  abgelehnt: 'abgelehnt',
+};
 
 /** Lists the booking requests of one status and lets the team switch the status filter. */
 export function BookingRequestList({ onSessionExpired }: BookingRequestListProps) {
@@ -18,6 +23,7 @@ export function BookingRequestList({ onSessionExpired }: BookingRequestListProps
   const [isLoading, setIsLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<BookingStatus>('offen');
   const [pendingId, setPendingId] = useState<number | null>(null);
+  const [notice, setNotice] = useState('');
 
   useEffect(() => {
     let ignore = false;
@@ -59,10 +65,12 @@ export function BookingRequestList({ onSessionExpired }: BookingRequestListProps
     setRequests([]);
     setError(null);
     setIsLoading(true);
+    setNotice('');
   }
 
   async function changeStatus(id: number, status: BookingStatus) {
     setPendingId(id);
+    setNotice('');
     try {
       const response = await fetch(`/api/booking-requests/${id}/`, {
         method: 'PATCH',
@@ -83,6 +91,8 @@ export function BookingRequestList({ onSessionExpired }: BookingRequestListProps
         setError('Der Status konnte nicht geändert werden.');
         return;
       }
+      const name = requests.find((request) => request.id === id)?.name;
+      setNotice(`Anfrage von ${name} ${STATUS_NOTICES[status]}.`);
       setRequests((current) => current.filter((request) => request.id !== id));
     } finally {
       setPendingId(null);
@@ -99,6 +109,11 @@ export function BookingRequestList({ onSessionExpired }: BookingRequestListProps
           formatStatus={formatStatus}
           onSelect={selectFilter}
         />
+      </div>
+      <div role="status">
+        {notice && (
+          <p className="mt-4 rounded-md bg-forest-100 px-4 py-2 text-forest-900">{notice}</p>
+        )}
       </div>
       {isLoading && (
         <p role="status" className="mt-6 text-ink/70">

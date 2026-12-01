@@ -10,6 +10,11 @@ type BookingRequestListProps = {
 };
 
 const STATUS_FILTERS: BookingStatus[] = ['offen', 'bestaetigt', 'abgelehnt'];
+const STATUS_NOTICES: Record<BookingStatus, string> = {
+  offen: 'wieder geöffnet',
+  bestaetigt: 'bestätigt',
+  abgelehnt: 'abgelehnt',
+};
 
 /** Lists the booking requests of one status and lets the team switch the status filter. */
 export function BookingRequestList({ onSessionExpired }: BookingRequestListProps) {
@@ -17,6 +22,8 @@ export function BookingRequestList({ onSessionExpired }: BookingRequestListProps
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<BookingStatus>('offen');
+  const [pendingId, setPendingId] = useState<number | null>(null);
+  const [notice, setNotice] = useState('');
 
   useEffect(() => {
     let ignore = false;
@@ -58,29 +65,38 @@ export function BookingRequestList({ onSessionExpired }: BookingRequestListProps
     setRequests([]);
     setError(null);
     setIsLoading(true);
+    setNotice('');
   }
 
   async function changeStatus(id: number, status: BookingStatus) {
-    const response = await fetch(`/api/booking-requests/${id}/`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-CSRFToken': getCookie('csrftoken') ?? '',
-      },
-      body: JSON.stringify({ status }),
-    });
-    if (response.status === 403) {
-      onSessionExpired();
-      return;
+    setPendingId(id);
+    setNotice('');
+    try {
+      const response = await fetch(`/api/booking-requests/${id}/`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCookie('csrftoken') ?? '',
+        },
+        body: JSON.stringify({ status }),
+      });
+      if (response.status === 403) {
+        onSessionExpired();
+        return;
+      }
+      if (!response.ok) {
+        console.error(
+          `Changing the status of booking request ${id} failed with status ${response.status}`,
+        );
+        setError('Der Status konnte nicht geändert werden.');
+        return;
+      }
+      const name = requests.find((request) => request.id === id)?.name;
+      setNotice(`Anfrage von ${name} ${STATUS_NOTICES[status]}.`);
+      setRequests((current) => current.filter((request) => request.id !== id));
+    } finally {
+      setPendingId(null);
     }
-    if (!response.ok) {
-      console.error(
-        `Changing the status of booking request ${id} failed with status ${response.status}`,
-      );
-      setError('Der Status konnte nicht geändert werden.');
-      return;
-    }
-    setRequests((current) => current.filter((request) => request.id !== id));
   }
 
   return (
@@ -93,6 +109,11 @@ export function BookingRequestList({ onSessionExpired }: BookingRequestListProps
           formatStatus={formatStatus}
           onSelect={selectFilter}
         />
+      </div>
+      <div role="status">
+        {notice && (
+          <p className="mt-4 rounded-md bg-forest-100 px-4 py-2 text-forest-900">{notice}</p>
+        )}
       </div>
       {isLoading && (
         <p role="status" className="mt-6 text-ink/70">
@@ -112,7 +133,12 @@ export function BookingRequestList({ onSessionExpired }: BookingRequestListProps
       {requests.length > 0 && (
         <div className="mt-4 divide-y divide-limestone-300 rounded-lg border border-limestone-300 bg-white">
           {requests.map((request) => (
-            <RequestCard key={request.id} request={request} onStatusChange={changeStatus} />
+            <RequestCard
+              key={request.id}
+              request={request}
+              isPending={pendingId === request.id}
+              onStatusChange={changeStatus}
+            />
           ))}
         </div>
       )}

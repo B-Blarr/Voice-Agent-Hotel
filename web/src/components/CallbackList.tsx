@@ -11,12 +11,20 @@ type CallbackListProps = {
 
 const STATUS_FILTERS: CallbackStatus[] = ['offen', 'erledigt', 'nicht_erreicht'];
 
+const STATUS_NOTICES: Record<CallbackStatus, string> = {
+  offen: 'wieder geöffnet',
+  erledigt: 'erledigt',
+  nicht_erreicht: 'als nicht erreicht markiert',
+};
+
 /** Lists the callbacks of one status and lets the team switch the status filter. */
 export function CallbackList({ onSessionExpired }: CallbackListProps) {
   const [callbacks, setCallbacks] = useState<Callback[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<CallbackStatus>('offen');
+  const [pendingId, setPendingId] = useState<number | null>(null);
+  const [notice, setNotice] = useState('');
 
   useEffect(() => {
     let ignore = false;
@@ -58,27 +66,38 @@ export function CallbackList({ onSessionExpired }: CallbackListProps) {
     setCallbacks([]);
     setError(null);
     setIsLoading(true);
+    setNotice('');
   }
 
   async function changeStatus(id: number, status: CallbackStatus) {
-    const response = await fetch(`/api/callbacks/${id}/`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-CSRFToken': getCookie('csrftoken') ?? '',
-      },
-      body: JSON.stringify({ status }),
-    });
-    if (response.status === 403) {
-      onSessionExpired();
-      return;
+    setPendingId(id);
+    setNotice('');
+    try {
+      const response = await fetch(`/api/callbacks/${id}/`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCookie('csrftoken') ?? '',
+        },
+        body: JSON.stringify({ status }),
+      });
+      if (response.status === 403) {
+        onSessionExpired();
+        return;
+      }
+      if (!response.ok) {
+        console.error(
+          `Changing the status of callback ${id} failed with status ${response.status}`,
+        );
+        setError('Der Status konnte nicht geändert werden.');
+        return;
+      }
+      const name = callbacks.find((callback) => callback.id === id)?.name;
+      setNotice(`Rückruf an ${name} ${STATUS_NOTICES[status]}.`);
+      setCallbacks((current) => current.filter((callback) => callback.id !== id));
+    } finally {
+      setPendingId(null);
     }
-    if (!response.ok) {
-      console.error(`Changing the status of callback ${id} failed with status ${response.status}`);
-      setError('Der Status konnte nicht geändert werden.');
-      return;
-    }
-    setCallbacks((current) => current.filter((callback) => callback.id !== id));
   }
 
   return (
@@ -91,6 +110,11 @@ export function CallbackList({ onSessionExpired }: CallbackListProps) {
           formatStatus={formatCallbackStatus}
           onSelect={selectFilter}
         />
+      </div>
+      <div role="status">
+        {notice && (
+          <p className="mt-4 rounded-md bg-forest-100 px-4 py-2 text-forest-900">{notice}</p>
+        )}
       </div>
       {isLoading && (
         <p role="status" className="mt-6 text-ink/70">
@@ -110,7 +134,12 @@ export function CallbackList({ onSessionExpired }: CallbackListProps) {
       {callbacks.length > 0 && (
         <div className="mt-4 divide-y divide-limestone-300 rounded-lg border border-limestone-300 bg-white">
           {callbacks.map((callback) => (
-            <CallbackCard key={callback.id} callback={callback} onStatusChange={changeStatus} />
+            <CallbackCard
+              key={callback.id}
+              callback={callback}
+              isPending={pendingId === callback.id}
+              onStatusChange={changeStatus}
+            />
           ))}
         </div>
       )}

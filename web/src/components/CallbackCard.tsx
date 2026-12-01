@@ -4,11 +4,12 @@ import { Button } from './Button';
 
 type CallbackCardProps = {
   callback: Callback;
+  isPending: boolean;
   onStatusChange: (id: number, status: CallbackStatus) => void;
 };
 
 /** Shows one callback and lets the team mark it as done or not reached while it is open. */
-export function CallbackCard({ callback, onStatusChange }: CallbackCardProps) {
+export function CallbackCard({ callback, isPending, onStatusChange }: CallbackCardProps) {
   return (
     <article className="grid gap-4 px-4 py-5 sm:grid-cols-[1fr_auto] sm:px-6">
       <div>
@@ -32,16 +33,25 @@ export function CallbackCard({ callback, onStatusChange }: CallbackCardProps) {
       <div className="flex flex-wrap items-start gap-2 sm:flex-col sm:items-stretch">
         {callback.status === 'offen' && (
           <>
-            <Button variant="primary" onClick={() => onStatusChange(callback.id, 'erledigt')}>
+            <Button
+              variant="primary"
+              disabled={isPending}
+              onClick={() => onStatusChange(callback.id, 'erledigt')}
+            >
               Erledigt
             </Button>
-            <Button onClick={() => onStatusChange(callback.id, 'nicht_erreicht')}>
+            <Button
+              disabled={isPending}
+              onClick={() => onStatusChange(callback.id, 'nicht_erreicht')}
+            >
               Nicht erreicht
             </Button>
           </>
         )}
         {callback.status !== 'offen' && (
-          <Button onClick={() => onStatusChange(callback.id, 'offen')}>Wieder öffnen</Button>
+          <Button disabled={isPending} onClick={() => onStatusChange(callback.id, 'offen')}>
+            Wieder öffnen
+          </Button>
         )}
       </div>
     </article>

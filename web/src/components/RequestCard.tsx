@@ -5,11 +5,12 @@ import { Button } from './Button';
 
 type RequestCardProps = {
   request: BookingRequest;
+  isPending: boolean;
   onStatusChange: (id: number, status: BookingStatus) => void;
 };
 
 /** Shows one booking request and lets the team confirm or decline it while it is open. */
-export function RequestCard({ request, onStatusChange }: RequestCardProps) {
+export function RequestCard({ request, isPending, onStatusChange }: RequestCardProps) {
   const [showDetails, setShowDetails] = useState(false);
   return (
     <article className="grid gap-4 px-4 py-5 sm:grid-cols-[1fr_auto] sm:px-6">
@@ -77,14 +78,22 @@ export function RequestCard({ request, onStatusChange }: RequestCardProps) {
       <div className="flex flex-wrap items-start gap-2 sm:flex-col sm:items-stretch">
         {request.status === 'offen' && (
           <>
-            <Button variant="primary" onClick={() => onStatusChange(request.id, 'bestaetigt')}>
+            <Button
+              variant="primary"
+              disabled={isPending}
+              onClick={() => onStatusChange(request.id, 'bestaetigt')}
+            >
               Bestätigen
             </Button>
-            <Button onClick={() => onStatusChange(request.id, 'abgelehnt')}>Ablehnen</Button>
+            <Button disabled={isPending} onClick={() => onStatusChange(request.id, 'abgelehnt')}>
+              Ablehnen
+            </Button>
           </>
         )}
         {request.status !== 'offen' && (
-          <Button onClick={() => onStatusChange(request.id, 'offen')}>Wieder öffnen</Button>
+          <Button disabled={isPending} onClick={() => onStatusChange(request.id, 'offen')}>
+            Wieder öffnen
+          </Button>
         )}
       </div>
     </article>

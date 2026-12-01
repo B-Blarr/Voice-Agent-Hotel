@@ -19,7 +19,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`rounded-md px-3 py-1.5 font-medium ${VARIANT_CLASSES[variant]} ${className}`}
+      className={`rounded-md px-3 py-1.5 font-medium disabled:cursor-not-allowed disabled:opacity-50 ${VARIANT_CLASSES[variant]} ${className}`}
       {...props}
     />
   );

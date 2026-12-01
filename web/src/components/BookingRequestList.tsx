@@ -17,6 +17,7 @@ export function BookingRequestList({ onSessionExpired }: BookingRequestListProps
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<BookingStatus>('offen');
+  const [pendingId, setPendingId] = useState<number | null>(null);
 
   useEffect(() => {
     let ignore = false;
@@ -61,26 +62,31 @@ export function BookingRequestList({ onSessionExpired }: BookingRequestListProps
   }
 
   async function changeStatus(id: number, status: BookingStatus) {
-    const response = await fetch(`/api/booking-requests/${id}/`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-CSRFToken': getCookie('csrftoken') ?? '',
-      },
-      body: JSON.stringify({ status }),
-    });
-    if (response.status === 403) {
-      onSessionExpired();
-      return;
+    setPendingId(id);
+    try {
+      const response = await fetch(`/api/booking-requests/${id}/`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCookie('csrftoken') ?? '',
+        },
+        body: JSON.stringify({ status }),
+      });
+      if (response.status === 403) {
+        onSessionExpired();
+        return;
+      }
+      if (!response.ok) {
+        console.error(
+          `Changing the status of booking request ${id} failed with status ${response.status}`,
+        );
+        setError('Der Status konnte nicht geändert werden.');
+        return;
+      }
+      setRequests((current) => current.filter((request) => request.id !== id));
+    } finally {
+      setPendingId(null);
     }
-    if (!response.ok) {
-      console.error(
-        `Changing the status of booking request ${id} failed with status ${response.status}`,
-      );
-      setError('Der Status konnte nicht geändert werden.');
-      return;
-    }
-    setRequests((current) => current.filter((request) => request.id !== id));
   }
 
   return (
@@ -112,7 +118,12 @@ export function BookingRequestList({ onSessionExpired }: BookingRequestListProps
       {requests.length > 0 && (
         <div className="mt-4 divide-y divide-limestone-300 rounded-lg border border-limestone-300 bg-white">
           {requests.map((request) => (
-            <RequestCard key={request.id} request={request} onStatusChange={changeStatus} />
+            <RequestCard
+              key={request.id}
+              request={request}
+              isPending={pendingId === request.id}
+              onStatusChange={changeStatus}
+            />
           ))}
         </div>
       )}

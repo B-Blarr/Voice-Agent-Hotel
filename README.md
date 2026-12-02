@@ -20,13 +20,14 @@ Hostinger VPS.
 The hotel team works through the requests in a **team area** in the browser: a
 **React** app with TypeScript, backed by a **Django REST Framework** API that
 reaches the same database through its own role and may change nothing but the
-status of a request.
+status of a request. It runs on the same server, the API with **Gunicorn** in
+a container of its own.
 
 > **Status:** Nina is live under a German local number (05352, Schöningen). She
 > checks free rooms, records booking requests and takes callback requests.
 > Every call is stored for evaluation, and requests with names and phone numbers
-> are deleted from the database after 30 days. The team area is finished and
-> runs locally, it goes live on the server next.
+> are deleted from the database after 30 days. The team area for the hotel
+> staff is live at `elmblick.benjaminblarr.de/team`, behind a login.
 
 ---
 
@@ -183,6 +184,11 @@ databases: Django's own users and sessions in `team`, the hotel data in
 to the German columns and never create or change a table, because the schema
 belongs to the SQL migrations in `sql/`.
 
+On the server, Nginx serves the built React app itself and passes only `/api/`
+on to the API, which runs with Gunicorn in a container next to PostgreSQL and
+n8n and reaches the database inside the Docker network. Every unknown address
+gets `index.html`, so React Router can show the right page.
+
 ---
 
 ## Tech stack
@@ -192,8 +198,9 @@ belongs to the SQL migrations in `sql/`.
 | ElevenLabs Agents| Speech recognition, LLM, voice, webhook tools             |
 | n8n 2.43         | Webhooks, validation, database queries, nightly cleanup   |
 | PostgreSQL 16    | Rooms, occupancy, requests, calls (database `hotel`)      |
-| Docker Compose   | Runs n8n and PostgreSQL on the server                     |
-| Nginx            | Reverse proxy, exposes only the webhook path              |
+| Docker Compose   | Runs n8n, PostgreSQL and the team area API on the server  |
+| Nginx            | Reverse proxy, serves the React app, exposes only the paths that are needed |
+| Gunicorn         | Runs the Django API inside its container                  |
 | Let's Encrypt    | TLS certificate via certbot                               |
 | Ubuntu 24.04 VPS | Hostinger, shared with other projects                     |
 | Telnyx           | German local phone number via SIP trunk                   |
@@ -271,9 +278,12 @@ Voice-Agent-Hotel/
 
 ## Security
 
-- **Only the webhook is public.** Nginx forwards `/webhook/` to n8n and answers
-  every other path with `404`, including the editor, the login page and
-  `/healthz`. The editor is opened through an SSH tunnel only.
+- **Only what is needed is public.** On `n8n.` Nginx forwards `/webhook/` to
+  n8n and answers every other path with `404`, including the editor, the login
+  page and `/healthz`. The editor is opened through an SSH tunnel only. On
+  `elmblick.` Nginx serves the React app and passes `/api/` to Django. The
+  Django admin and the browsable API exist only while developing, on the server
+  the API answers with JSON alone.
 - **Shared secret.** The webhooks use n8n Header Auth (`X-Elmblick-Key`).
   In ElevenLabs the key is stored as a secret, so the language model never
   sees it. Requests without the key get `403`.
@@ -339,8 +349,9 @@ Voice-Agent-Hotel/
 
 Requires Docker with the Compose plugin, Nginx and certbot with its Nginx
 plugin (`python3-certbot-nginx`). The files use my domain
-`n8n.benjaminblarr.de`; replace it with yours in `server/compose.yaml`,
-`server/nginx-n8n.conf` and the three `agent/tool_*.json` files first.
+`n8n.benjaminblarr.de` and `elmblick.benjaminblarr.de`; replace them with
+yours in `server/compose.yaml`, `server/nginx-n8n.conf`,
+`server/nginx-elmblick.conf` and the three `agent/tool_*.json` files first.
 
 ```bash
 sudo mkdir -p /opt/voice-agent && sudo chown $USER:$USER /opt/voice-agent
@@ -464,6 +475,41 @@ npm run dev                       # team area on http://localhost:5173/team
 Vite passes `/api/` on to Django, so the browser talks to one address as it
 will in production. The tests run with `python -m pytest` in `api/` and
 `npm test` in `web/`.
+
+### 7. Team area on the server
+
+The API is a third service in `server/compose.yaml` and is built from a clone
+of this repository in `/opt/voice-agent/repo`. Run `sql/010` and `sql/011` as
+in step 2, they ask for the passwords of `hotel_team` and `team_django`. Then
+add the three values for the team area to `.env` without printing them:
+
+```bash
+cd /opt/voice-agent
+git clone https://github.com/B-Blarr/Voice-Agent-Hotel.git repo
+cp repo/server/compose.yaml compose.yaml
+( umask 077; { echo "TEAM_SECRET_KEY=$(openssl rand -hex 32)"; \
+  echo "TEAM_DB_PASSWORD=<password of team_django>"; \
+  echo "HOTEL_DB_PASSWORD=<password of hotel_team>"; } >> .env )
+sudo docker compose up -d --build team-api
+sudo docker compose exec team-api python manage.py migrate
+sudo docker compose exec team-api python manage.py shell -c \
+  "from django.contrib.auth.models import User; User.objects.create_user('rezeption')"
+sudo docker compose exec team-api python manage.py changepassword rezeption
+```
+
+The team user is an ordinary user, not a superuser, because the team area
+needs nothing more. Nginx and the certificate follow step 1 with
+`server/nginx-elmblick.conf`; the React app is built locally and copied over:
+
+```bash
+cd web && npm run build
+scp -r dist vps:/tmp/elmblick-dist
+# on the server; --chmod because scp from Windows creates folders only the owner can open
+rsync -a --delete --chmod=D755,F644 /tmp/elmblick-dist/ /var/www/elmblick/ && rm -r /tmp/elmblick-dist
+```
+
+An update of the API is `git -C /opt/voice-agent/repo pull` followed by
+`sudo docker compose up -d --build team-api`.
 
 ---
 
@@ -685,7 +731,7 @@ misread.
    derive the outcome with SQL and delete requests after 30 days. Every call
    is rated against three evaluation criteria, and a weekly report lists the
    calls that did not pass
-5. **Team area** (built, going live next): a page for the hotel team with
+5. **Team area** (done, live): a page for the hotel team with
    the booking and callback requests and their status, a React app backed by a
    Django REST API with its own database role
 6. **Hotel website:** the public site of Hotel Elmblick in the same React app,

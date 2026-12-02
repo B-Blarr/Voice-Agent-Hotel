@@ -17,10 +17,16 @@ the calls can be evaluated with SQL and a weekly report shows the ones that did
 not go well. Everything on the server runs in **Docker** behind **Nginx** on a
 Hostinger VPS.
 
+The hotel team works through the requests in a **team area** in the browser: a
+**React** app with TypeScript, backed by a **Django REST Framework** API that
+reaches the same database through its own role and may change nothing but the
+status of a request.
+
 > **Status:** Nina is live under a German local number (05352, Schöningen). She
 > checks free rooms, records booking requests and takes callback requests.
 > Every call is stored for evaluation, and requests with names and phone numbers
-> are deleted from the database after 30 days.
+> are deleted from the database after 30 days. The team area is finished and
+> runs locally, it goes live on the server next.
 
 ---
 
@@ -37,6 +43,7 @@ Hostinger VPS.
 
 - [How it works](#how-it-works)
 - [Features](#features)
+- [Team area](#team-area)
 - [Tech stack](#tech-stack)
 - [Project structure](#project-structure)
 - [Security](#security)
@@ -139,6 +146,43 @@ record a booking request, `buchungsanfragen` = booking requests,
   silence
 - Cost limits: maximum call duration of eight minutes and a monthly spending cap
 
+## Team area
+
+Nina takes the requests, people at the reception work through them. The team
+area is built for exactly that: after logging in, the team sees the open
+booking requests and callback requests, the oldest at the top, and marks each
+one as soon as it is handled.
+
+<img src="docs/team-area-requests.webp" alt="Team area with two open booking requests. Each shows the guest, the dates, the room and the guests, the first one with its phone number and wishes unfolded, and the buttons Bestätigen and Ablehnen. Accessible room and separate beds are marked.">
+
+<img src="docs/team-area-callbacks.webp" alt="Callback requests with phone number, when the caller can be reached, the request and when it came in, and the buttons Erledigt and Nicht erreicht." width="66%"> <img src="docs/team-area-mobile.webp" alt="The booking requests on a phone, with the buttons below each request." width="24%">
+
+- Booking requests are confirmed or declined, callbacks marked as done or not
+  reached. Every request can be reopened if someone pressed the wrong button
+- A filter per status and the oldest request first turn each list into a
+  to-do list for the shift
+- Phone numbers and email addresses are links, so a callback starts with one
+  tap on the phone or tablet at the reception
+- An accessible room and separate beds stand out, because they decide which
+  room a guest can get
+- Buttons are locked while a change is saved, and a short notice confirms it
+- When the session runs out during a shift, the login form comes back instead
+  of an error
+- Works from 320 px upwards, with a visible keyboard focus and status messages
+  that screen readers announce
+- The colours come from the Elm, the ridge the hotel is named after: the pale
+  limestone it is made of and its beech forest. The fonts (Alegreya) are part
+  of the app and not loaded from Google, and the photo on the login page is
+  one I took in the Reitlingstal
+
+**How it is built.** `web/` is one React app with TypeScript, Vite, React
+Router and Tailwind CSS. The team area lives under `/team`, the public hotel
+website will follow under `/`. `api/` is a Django REST Framework API with two
+databases: Django's own users and sessions in `team`, the hotel data in
+`hotel`, reached as the role `hotel_team`. The Django models map English names
+to the German columns and never create or change a table, because the schema
+belongs to the SQL migrations in `sql/`.
+
 ---
 
 ## Tech stack
@@ -154,9 +198,12 @@ record a booking request, `buchungsanfragen` = booking requests,
 | Ubuntu 24.04 VPS | Hostinger, shared with other projects                     |
 | Telnyx           | German local phone number via SIP trunk                   |
 | Gmail (SMTP)     | Notification emails to the team                           |
-| GitHub Actions   | Applies every migration to a fresh PostgreSQL 16, runs SQL and API tests |
-| Django REST Framework | API for the team area (in progress)                  |
-| React + TypeScript | Team area in the browser, built with Vite (in progress) |
+| GitHub Actions   | Applies every migration to a fresh PostgreSQL 16, runs SQL, API and web tests |
+| Django REST Framework | API for the team area, login with a session cookie and CSRF token |
+| React + TypeScript | Team area in the browser, built with Vite             |
+| React Router     | Pages of the team area                                    |
+| Tailwind CSS     | Styling, with one theme for colours and fonts             |
+| pytest, Vitest   | Tests of the API and of the React app (with Testing Library) |
 
 ---
 
@@ -165,7 +212,7 @@ record a booking request, `buchungsanfragen` = booking requests,
 ```
 Voice-Agent-Hotel/
 ├── .github/workflows/
-│   └── ci.yml                      # CI: migrations and SQL tests, API tests, JSON check, gitleaks
+│   └── ci.yml                      # CI: migrations and SQL tests, API tests, web checks, JSON check, gitleaks
 ├── agent/
 │   ├── system_prompt.md            # Nina's instructions (German)
 │   ├── knowledge_base.md           # What Nina knows about the hotel (German)
@@ -173,12 +220,16 @@ Voice-Agent-Hotel/
 │   ├── tool_buchungsanfrage_aufnehmen.json # Webhook tool: booking request
 │   ├── tool_rueckruf_aufnehmen.json  # Webhook tool: callback request
 │   └── tool_verfuegbarkeit_pruefen.json # Webhook tool: free rooms and prices
-├── api/                            # Team area: Django REST API with its own database role (in progress)
+├── api/                            # Team area: Django REST API with its own database role
+│   ├── auth_app/                   # Login, logout and the CSRF cookie for the React app
+│   ├── core/                       # Settings, database router, URLs
+│   └── team_app/                   # Booking requests, callbacks and calls, only the status can change
 ├── dev/                            # Local PostgreSQL with invented requests and calls for development
 ├── docs/
 │   ├── architecture-light.svg      # Architecture diagram (light and dark)
 │   ├── architecture-dark.svg
-│   └── architecture.archify.json   # Diagram source, built with archify
+│   ├── architecture.archify.json   # Diagram source, built with archify
+│   └── team-area-*.webp            # Screenshots of the team area with invented requests
 ├── n8n/
 │   ├── elmblick_anruf_auswertung.json # Workflow export: post-call webhook → HMAC check → Insert → Respond
 │   ├── elmblick_aufraeumen.json    # Workflow export: every night at 03:15 → alte_daten_loeschen()
@@ -210,7 +261,10 @@ Voice-Agent-Hotel/
 │   ├── 05_retention.sql            # alte_daten_loeschen() keeps everything younger
 │   ├── 06_team_role.sql            # What hotel_team may and may not do
 │   └── 07_team_database.sql        # Each role connects only to the database it needs
-└── web/                            # Team area: React app with TypeScript (in progress)
+└── web/                            # Team area: React app with TypeScript, Vite and Tailwind CSS
+    └── src/
+        ├── components/             # Pages, lists and cards, with tests next to them
+        └── utils/                  # Formatting of dates, guests and status, with tests
 ```
 
 ---
@@ -263,6 +317,14 @@ Voice-Agent-Hotel/
   questions stay off: medical and legal (allergies, cancellation terms),
   politics and religion (the cathedral nearby) and self-harm, because a caller
   in crisis should be referred to 112, not cut off.
+- **Team area.** The React app and the API share one address, so the login
+  uses Django's session cookie instead of a token in the browser's storage.
+  Every change needs the CSRF token, login attempts are limited to ten a
+  minute, and an unknown user name gets the same answer as a wrong password.
+  The API connects as `hotel_team`, which PostgreSQL only allows to read
+  requests and calls and to change the column `status`. A bug in the API can
+  at worst set a wrong status. Django's own users and sessions live in a
+  separate database `team`.
 - **Secrets stay on the server.** `.env` with the database password and the
   n8n encryption key is never committed; see `server/.env.example`.
 - **Memory limits.** n8n may use at most 1 GB of RAM and PostgreSQL 512 MB,
@@ -375,6 +437,34 @@ number to it. In ElevenLabs, import the number from SIP trunk in exactly the
 same format (`+49…`), media encryption disabled, no authentication, and assign
 the agent.
 
+### 6. Team area on your machine
+
+For development the team area needs no server. `dev/compose.yaml` starts a
+local PostgreSQL that applies every migration from `sql/` on first start, with
+the password `lokal` for every role, and `dev/sample_requests.sql` adds a few
+invented requests and calls.
+
+```bash
+docker compose -f dev/compose.yaml up -d
+docker compose -f dev/compose.yaml exec -T postgres psql -U n8n -d hotel < dev/sample_requests.sql
+
+cd api
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env              # fill in SECRET_KEY and the passwords (lokal)
+python manage.py migrate
+python manage.py createsuperuser  # the login for the team area
+python manage.py runserver        # API on 127.0.0.1:8000
+
+cd ../web
+npm install
+npm run dev                       # team area on http://localhost:5173/team
+```
+
+Vite passes `/api/` on to Django, so the browser talks to one address as it
+will in production. The tests run with `python -m pytest` in `api/` and
+`npm test` in `web/`.
+
 ---
 
 ## Testing the webhook
@@ -439,7 +529,14 @@ and scans the whole git history for secrets with
 [gitleaks](https://github.com/gitleaks/gitleaks), in a fixed version checked
 against its SHA-256. The one known false positive, the empty
 `POSTGRES_PASSWORD=` in `server/.env.example`, is listed by fingerprint in
-`.gitleaksignore`. All three jobs are required checks for `main`.
+`.gitleaksignore`.
+
+A fourth job, `Web`, checks the React app: ESLint, Prettier, the tests with
+Vitest and Testing Library and the production build including the type check.
+The component tests find buttons by their role and label, the way a person or
+a screen reader finds them, so they break when a button can no longer be found
+that way and not when its styling changes. All four jobs are required checks
+for `main`.
 
 The agent itself is tested in ElevenLabs (see [Model choice](#model-choice)),
 the workflows with curl as shown above.
@@ -588,6 +685,10 @@ misread.
    derive the outcome with SQL and delete requests after 30 days. Every call
    is rated against three evaluation criteria, and a weekly report lists the
    calls that did not pass
-5. **Team area** (in progress): a page for the hotel team with the open
-   booking and callback requests and their status, backed by a Django REST API
-   with its own database role
+5. **Team area** (built, going live next): a page for the hotel team with
+   the booking and callback requests and their status, a React app backed by a
+   Django REST API with its own database role
+6. **Hotel website:** the public site of Hotel Elmblick in the same React app,
+   with rooms and prices from the same database Nina uses
+7. **MCP server:** read-only tools, so an assistant like Claude can answer
+   questions about Nina's calls and requests

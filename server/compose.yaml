@@ -1,5 +1,5 @@
-# Voice agent Hotel Elmblick: n8n with its own PostgreSQL
-# On the VPS: /opt/voice-agent/compose.yaml
+# Voice agent Hotel Elmblick: n8n with its own PostgreSQL and the team area API
+# On the VPS: /opt/voice-agent/compose.yaml, the repository cloned to /opt/voice-agent/repo
 # Secrets live in /opt/voice-agent/.env (server only, see .env.example)
 
 name: voice-agent
@@ -50,6 +50,28 @@ services:
     volumes:
       - n8n_data:/home/node/.n8n
     mem_limit: 1g
+
+  team-api:
+    build: ./repo/api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # Only Nginx on the same machine reaches it, like n8n.
+    ports:
+      - "127.0.0.1:8003:8000"
+    environment:
+      SECRET_KEY: ${TEAM_SECRET_KEY:?TEAM_SECRET_KEY is missing in .env}
+      DEBUG: "False"
+      ALLOWED_HOSTS: elmblick.benjaminblarr.de
+      CSRF_TRUSTED_ORIGINS: https://elmblick.benjaminblarr.de
+      NUM_PROXIES: 1
+      DB_HOST: postgres
+      DB_PORT: 5432
+      TEAM_DB_PASSWORD: ${TEAM_DB_PASSWORD:?TEAM_DB_PASSWORD is missing in .env}
+      HOTEL_DB_PASSWORD: ${HOTEL_DB_PASSWORD:?HOTEL_DB_PASSWORD is missing in .env}
+      TZ: Europe/Berlin
+    mem_limit: 256m
 
 volumes:
   postgres_data:

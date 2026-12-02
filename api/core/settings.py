@@ -140,6 +140,19 @@ REST_FRAMEWORK = {
     "NUM_PROXIES": int(os.getenv("NUM_PROXIES", "0")),
 }
 
+# The browsable API is a help while developing. On the server the React app
+# only needs JSON, and the API gives away no pages of its own.
+if not DEBUG:
+    REST_FRAMEWORK["DEFAULT_RENDERER_CLASSES"] = [
+        "rest_framework.renderers.JSONRenderer",
+    ]
+
+# Nginx ends HTTPS and tells Django in X-Forwarded-Proto how the browser came in.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+# Nginx also redirects to HTTPS and sends HSTS for every site on the server, so
+# "manage.py check --deploy" need not ask Django to do it a second time.
+SILENCED_SYSTEM_CHECKS = ["security.W004", "security.W008"]
+
 # Cookies only over HTTPS, except while developing locally.
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
@@ -189,8 +202,30 @@ STATIC_URL = "static/"
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    "default": {
-        "BACKEND": "django.core.mail.backends.console.EmailBackend",
+# The team area sends no email. While developing, anything Django would send is
+# printed to the console, on the server Django keeps its default.
+if DEBUG:
+    MAILERS = {
+        "default": {
+            "BACKEND": "django.core.mail.backends.console.EmailBackend",
+        },
+    }
+
+
+# Errors go to the console, so "docker compose logs" shows them on the server.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {
+        "console": {"class": "logging.StreamHandler"},
+    },
+    "root": {
+        "handlers": ["console"],
+        "level": "WARNING",
+    },
+    # A 403 or 404 is a normal answer, Gunicorn's access log shows it anyway.
+    # Only real server errors (500) are worth a line of their own.
+    "loggers": {
+        "django.request": {"level": "ERROR"},
     },
 }

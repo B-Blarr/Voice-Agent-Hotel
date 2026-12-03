@@ -70,6 +70,8 @@ services:
       DB_PORT: 5432
       TEAM_DB_PASSWORD: ${TEAM_DB_PASSWORD:?TEAM_DB_PASSWORD is missing in .env}
       HOTEL_DB_PASSWORD: ${HOTEL_DB_PASSWORD:?HOTEL_DB_PASSWORD is missing in .env}
+      # Optional: without it the API simply sends no errors to Sentry.
+      SENTRY_DSN: ${TEAM_SENTRY_DSN:-}
       TZ: Europe/Berlin
     mem_limit: 256m
 

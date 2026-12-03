@@ -201,6 +201,7 @@ gets `index.html`, so React Router can show the right page.
 | Docker Compose   | Runs n8n, PostgreSQL and the team area API on the server  |
 | Nginx            | Reverse proxy, serves the React app, exposes only the paths that are needed |
 | Gunicorn         | Runs the Django API inside its container                  |
+| Sentry (EU)      | Error reports from the API and the React app, without personal data |
 | Let's Encrypt    | TLS certificate via certbot                               |
 | Ubuntu 24.04 VPS | Hostinger, shared with other projects                     |
 | Telnyx           | German local phone number via SIP trunk                   |
@@ -335,6 +336,12 @@ Voice-Agent-Hotel/
   requests and calls and to change the column `status`. A bug in the API can
   at worst set a wrong status. Django's own users and sessions live in a
   separate database `team`.
+- **Error reports without guests.** The API and the React app report errors
+  to Sentry, in its EU region. Both turn off what could carry personal data:
+  the logged-in user, cookies and request bodies, and in the API also SQL
+  values and the local variables of the code, which would otherwise show a
+  guest's name or phone number next to the failing line. Without a DSN, while
+  developing and in CI, nothing is sent at all.
 - **Secrets stay on the server.** `.env` with the database password and the
   n8n encryption key is never committed; see `server/.env.example`.
 - **Memory limits.** n8n may use at most 1 GB of RAM and PostgreSQL 512 MB,
@@ -498,8 +505,14 @@ sudo docker compose exec team-api python manage.py changepassword rezeption
 ```
 
 The team user is an ordinary user, not a superuser, because the team area
-needs nothing more. Nginx and the certificate follow step 1 with
-`server/nginx-elmblick.conf`; the React app is built locally and copied over:
+needs nothing more. To report errors to Sentry, add the DSN of the API project
+to `.env` as `TEAM_SENTRY_DSN`; without it the API runs the same and sends
+nothing.
+
+Nginx and the certificate follow step 1 with `server/nginx-elmblick.conf`. The
+React app is built locally and copied over. For Sentry, `web/.env.production.local`
+holds `VITE_SENTRY_DSN` with the DSN of the web project; Git ignores the file
+and Vite reads it only for the production build.
 
 ```bash
 cd web && npm run build
@@ -508,8 +521,16 @@ scp -r dist vps:/tmp/elmblick-dist
 rsync -a --delete --chmod=D755,F644 /tmp/elmblick-dist/ /var/www/elmblick/ && rm -r /tmp/elmblick-dist
 ```
 
-An update of the API is `git -C /opt/voice-agent/repo pull` followed by
-`sudo docker compose up -d --build team-api`.
+An update of the API pulls the repository, copies `compose.yaml` again, since
+the running copy lives outside the clone, and rebuilds the container:
+
+```bash
+cd /opt/voice-agent
+git -C repo pull
+diff compose.yaml repo/server/compose.yaml   # review what changes
+cp repo/server/compose.yaml compose.yaml
+sudo docker compose up -d --build team-api
+```
 
 ---
 

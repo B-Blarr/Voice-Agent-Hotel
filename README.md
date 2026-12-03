@@ -377,6 +377,10 @@ sudo docker compose up -d
 curl -s http://127.0.0.1:5678/healthz   # {"status":"ok"}
 ```
 
+The team area API in the same file belongs to the Compose profile `team` and
+stays off until step 7, because it needs the repository and passwords that
+only exist after the database is set up.
+
 Then publish the webhook path through Nginx and get a certificate:
 
 ```bash
@@ -496,7 +500,8 @@ will in production. The tests run with `python -m pytest` in `api/` and
 The API is a third service in `server/compose.yaml` and is built from a clone
 of this repository in `/opt/voice-agent/repo`. Run `sql/010` and `sql/011` as
 in step 2, they ask for the passwords of `hotel_team` and `team_django`. Then
-add the three values for the team area to `.env` without printing them:
+add the three values for the team area and its profile to `.env` without
+printing them:
 
 ```bash
 cd /opt/voice-agent
@@ -504,7 +509,8 @@ git clone https://github.com/B-Blarr/Voice-Agent-Hotel.git repo
 cp repo/server/compose.yaml compose.yaml
 ( umask 077; { echo "TEAM_SECRET_KEY=$(openssl rand -hex 32)"; \
   echo "TEAM_DB_PASSWORD=<password of team_django>"; \
-  echo "HOTEL_DB_PASSWORD=<password of hotel_team>"; } >> .env )
+  echo "HOTEL_DB_PASSWORD=<password of hotel_team>"; \
+  echo "COMPOSE_PROFILES=team"; } >> .env )
 sudo docker compose up -d --build team-api
 sudo docker compose exec team-api python manage.py migrate
 sudo docker compose exec team-api python manage.py shell -c \

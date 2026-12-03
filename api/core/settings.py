@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 import os
+import tempfile
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -138,6 +139,16 @@ REST_FRAMEWORK = {
     },
     # Behind Nginx the visitor's address comes from X-Forwarded-For, so set 1 there.
     "NUM_PROXIES": int(os.getenv("NUM_PROXIES", "0")),
+}
+
+# The login limit counts attempts in the cache. Gunicorn runs two worker
+# processes, and Django's default memory cache would give each its own count.
+# A folder in the temp directory is shared by both and needs no table.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
+        "LOCATION": os.path.join(tempfile.gettempdir(), "team-api-cache"),
+    },
 }
 
 # The browsable API is a help while developing. On the server the React app

@@ -1,0 +1,362 @@
+# Setup and operations
+
+How to run Voice Agent Hotel yourself, test it and evaluate its calls. What the
+project is and why it is built this way is in the [README](../README.md).
+
+- [Setup](#setup)
+- [Testing the webhook](#testing-the-webhook)
+- [Evaluation queries](#evaluation-queries)
+- [Project structure](#project-structure)
+- [German names](#german-names)
+
+---
+
+## Setup
+
+### 1. Server
+
+Requires Docker with the Compose plugin, Nginx and certbot with its Nginx
+plugin (`python3-certbot-nginx`). The files use my domain
+`n8n.benjaminblarr.de` and `elmblick.benjaminblarr.de`; replace them with
+yours in `server/compose.yaml`, `server/nginx-n8n.conf`,
+`server/nginx-elmblick.conf` and the three `agent/tool_*.json` files first.
+
+```bash
+sudo mkdir -p /opt/voice-agent && sudo chown $USER:$USER /opt/voice-agent
+# copy server/compose.yaml and server/nginx-n8n.conf to /opt/voice-agent/
+cd /opt/voice-agent
+( umask 077; { echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)"; \
+  echo "N8N_ENCRYPTION_KEY=$(openssl rand -hex 32)"; } > .env )
+sudo docker compose up -d
+curl -s http://127.0.0.1:5678/healthz   # {"status":"ok"}
+```
+
+The team area API in the same file belongs to the Compose profile `team` and
+stays off until step 7, because it needs the repository and passwords that
+only exist after the database is set up.
+
+Then publish the webhook path through Nginx and get a certificate. The Nginx
+files include the security header snippets `security-headers.conf` and
+`security-headers-upstream.conf` from `/etc/nginx/snippets/`. They are shared
+with the other sites on my server and are not part of this repository; provide
+your own or remove the `include` lines.
+
+```bash
+sudo install -m 644 -o root -g root nginx-n8n.conf /etc/nginx/sites-available/n8n
+sudo ln -s /etc/nginx/sites-available/n8n /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d n8n.example.com
+```
+
+### 2. Database
+
+```bash
+sudo docker compose exec postgres psql -U n8n -d n8n
+```
+
+Then run the statements from `sql/001_hotel_database.sql` and after that
+`sql/002_least_privilege.sql` step by step. `sql/003_rooms_and_requests.sql`
+to `sql/006_availability_function.sql` add rooms, occupancy, booking requests
+and the availability function for stage 2, `sql/007_calls.sql` to
+`sql/009_retention.sql` the call table, the outcome view and the retention
+function for stage 4. `sql/010_team_role.sql` and `sql/011_team_database.sql`
+add the role and the database for the team area of stage 5. The passwords are
+set interactively with `\password`.
+
+### 3. n8n
+
+Open the editor through the tunnel
+(`ssh -N -L 15678:127.0.0.1:5678 <server>`, then `http://localhost:15678`),
+create the owner account and four credentials:
+
+- **Postgres:** host `postgres`, database `hotel`, user `hotel_app`, SSL disabled
+- **Header Auth:** name `X-Elmblick-Key`, value from `openssl rand -hex 32`
+- **SMTP:** for Gmail host `smtp.gmail.com`, port `465`, SSL on, and an app
+  password instead of the account password
+- **Crypto:** the secret of the ElevenLabs post-call webhook as Hmac Secret
+
+Import the six workflows from `n8n/`, assign the credentials, set the
+sender and the team address in the three Send Email nodes (`nina@example.com`,
+`team@example.com` in the exports) and publish them. In the settings of the
+call workflow, do not save successful production executions.
+
+### 4. ElevenLabs
+
+Create an agent, paste `agent/system_prompt.md` as the system prompt and add
+`agent/knowledge_base.md` to the knowledge base. Set the timezone to
+`Europe/Berlin`, otherwise the agent does not know today's date. Create the
+webhook tools from the three `agent/tool_*.json` files and store the key as a
+secret header.
+Enable the system tool `end_call`. Changes reach the phone only after
+**Publish**; the browser preview uses the draft.
+
+All three tools use forced pre-tool speech, so Nina says a short sentence such
+as "one moment, I'll check" before a tool call instead of going silent. A tool
+call sound was tested and left off: it only plays while the webhook runs, which
+takes less than a second here, and not while the LLM prepares the call or reads
+the result.
+
+So that a cough or a short "mhm" does not cut Nina off, the conversation
+settings ignore short interjections, filter background speech and leave the
+turn eagerness at normal.
+
+The first message greets the caller on behalf of the hotel, introduces Nina
+as the AI assistant of the reception and says that the call is recorded. What
+is kept is the transcript as text, never the audio (see [Security](../README.md#security)).
+
+Limits used in this project: maximum call duration 480 seconds, end the call
+after 30 seconds of silence, and a monthly spending cap in the ElevenLabs
+billing settings.
+
+Privacy settings in the agent's Advanced tab: audio saving off and data
+retention 30 days. In the Analysis tab, add the three criteria from
+`agent/evaluation_criteria.md`.
+
+For the evaluation, add a post-call webhook in the workspace-wide Agents
+settings of ElevenLabs (it applies to every agent in the workspace): URL `https://n8n.example.com/webhook/anruf-ende`, HMAC
+authentication, only the transcript event, audio off and "exclude transcript"
+on. Store the secret shown on creation in the Crypto credential.
+
+### 5. Phone number
+
+At Telnyx, create an FQDN SIP connection to `sip.rtc.elevenlabs.io`, port
+`5060`, transport **TCP**, destination number format **+E.164**, and assign the
+number to it. In ElevenLabs, import the number from SIP trunk in exactly the
+same format (`+49…`), media encryption disabled, no authentication, and assign
+the agent.
+
+### 6. Team area on your machine
+
+For development the team area needs no server. `dev/compose.yaml` starts a
+local PostgreSQL that applies every migration from `sql/` on first start, with
+the password `lokal` for every role, and `dev/sample_requests.sql` adds a few
+invented requests and calls.
+
+```bash
+docker compose -f dev/compose.yaml up -d
+docker compose -f dev/compose.yaml exec -T postgres psql -U n8n -d hotel < dev/sample_requests.sql
+
+cd api
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env              # fill in SECRET_KEY and the passwords (lokal)
+python manage.py migrate
+python manage.py createsuperuser  # the login for the team area
+python manage.py runserver        # API on 127.0.0.1:8000
+
+cd ../web
+npm install
+npm run dev                       # team area on http://localhost:5173/team
+```
+
+Vite passes `/api/` on to Django, so the browser talks to one address as it
+will in production. The tests run with `python -m pytest` in `api/` and
+`npm test` in `web/`.
+
+### 7. Team area on the server
+
+The API is a third service in `server/compose.yaml` and is built from a clone
+of this repository in `/opt/voice-agent/repo`. Run `sql/010` and `sql/011` as
+in step 2, they ask for the passwords of `hotel_team` and `team_django`. Then
+add the three values for the team area and its profile to `.env` without
+printing them:
+
+```bash
+cd /opt/voice-agent
+git clone https://github.com/B-Blarr/Voice-Agent-Hotel.git repo
+cp repo/server/compose.yaml compose.yaml
+( umask 077; { echo "TEAM_SECRET_KEY=$(openssl rand -hex 32)"; \
+  echo "TEAM_DB_PASSWORD=<password of team_django>"; \
+  echo "HOTEL_DB_PASSWORD=<password of hotel_team>"; \
+  echo "COMPOSE_PROFILES=team"; } >> .env )
+sudo docker compose up -d --build team-api
+sudo docker compose exec team-api python manage.py migrate
+sudo docker compose exec team-api python manage.py shell -c \
+  "from django.contrib.auth.models import User; User.objects.create_user('rezeption')"
+sudo docker compose exec team-api python manage.py changepassword rezeption
+```
+
+The team user is an ordinary user, not a superuser, because the team area
+needs nothing more. To report errors to Sentry, add the DSN of the API project
+to `.env` as `TEAM_SENTRY_DSN`; without it the API runs the same and sends
+nothing.
+
+Nginx and the certificate are set up as in step 1, with
+`server/nginx-elmblick.conf`. The
+React app is built locally and copied over. For Sentry, `web/.env.production.local`
+holds `VITE_SENTRY_DSN` with the DSN of the web project; Git ignores the file
+and Vite reads it only for the production build.
+
+```bash
+cd web && npm run build
+scp -r dist vps:/tmp/elmblick-dist
+# on the server; --chmod because scp from Windows creates folders only the owner can open
+rsync -a --delete --chmod=D755,F644 /tmp/elmblick-dist/ /var/www/elmblick/ && rm -r /tmp/elmblick-dist
+```
+
+An update of the API pulls the repository, copies `compose.yaml` again, since
+the running copy lives outside the clone, and rebuilds the container:
+
+```bash
+cd /opt/voice-agent
+git -C repo pull
+diff compose.yaml repo/server/compose.yaml   # review what changes
+cp repo/server/compose.yaml compose.yaml
+sudo docker compose up -d --build team-api
+```
+
+---
+
+## Testing the webhook
+
+```bash
+read -s KEY   # paste the webhook key, nothing is shown
+
+# complete request: 200
+curl -s -X POST https://n8n.example.com/webhook/rueckruf \
+  -H "Content-Type: application/json" -H "X-Elmblick-Key: $KEY" \
+  -d '{"name":"Test","telefon":"05352 123456","anliegen":"Frage zur Anreise"}'
+# {"ok":true,"gespeichert":true,"id":6}
+
+# blank name, no phone number: 200 with ok false
+curl -s -X POST https://n8n.example.com/webhook/rueckruf \
+  -H "Content-Type: application/json" -H "X-Elmblick-Key: $KEY" \
+  -d '{"name":"   ","anliegen":"Test"}'
+# {"ok":false,"gespeichert":false,"fehlt":["name","telefon"]}
+
+# without key: 403
+# tampered post-call webhook or one older than 30 minutes: 401
+# the same call sent twice is stored once
+
+# availability for two adults
+curl -s -X POST https://n8n.example.com/webhook/verfuegbarkeit \
+  -H "Content-Type: application/json" -H "X-Elmblick-Key: $KEY" \
+  -d '{"anreise":"2027-11-13","abreise":"2027-11-15","erwachsene":2}'
+# {"ok":true,"kategorien":[{"kategorie":"doppelzimmer","freie_zimmer":0,...},
+#  {"kategorie":"suite","freie_zimmer":1,"naechte":2,"gesamtpreis":358,...}]}
+```
+
+---
+
+## Evaluation queries
+
+Every call ends up as one row in `anrufe`. The view `anruf_ergebnisse` adds
+what the call led to, checked in this order: a booking request, a callback
+request, or information only. `EXISTS` instead of a join keeps it at one row
+per call, even if a caller leaves two requests. The queries run as the
+superuser (`psql -U n8n -d hotel`); `hotel_app` has no access to the view.
+
+Calls per channel (`sip_trunk` is the phone, `react_sdk` the browser test):
+
+```sql
+SELECT kanal,
+       count(*)                  AS anrufe,
+       round(avg(dauer_sek))     AS mittlere_dauer_sek,
+       sum(kosten_credits)       AS credits,
+       round(sum(kosten_usd), 2) AS usd
+FROM anrufe
+GROUP BY kanal;
+```
+
+Share of phone calls that did not end in a callback request (a call with a
+booking request and a callback request counts as a booking request):
+
+```sql
+SELECT count(*) AS anrufe,
+       count(*) FILTER (WHERE ergebnis <> 'rueckruf') AS ohne_rueckruf,
+       round(100.0 * count(*) FILTER (WHERE ergebnis <> 'rueckruf')
+             / NULLIF(count(*), 0), 1) AS anteil_prozent
+FROM anruf_ergebnisse
+WHERE kanal = 'sip_trunk';
+```
+
+---
+
+## Project structure
+
+```
+Voice-Agent-Hotel/
+├── .github/workflows/
+│   └── ci.yml                      # CI: migrations and SQL tests, API tests, web checks, JSON check, gitleaks
+├── agent/
+│   ├── system_prompt.md            # Nina's instructions (German)
+│   ├── knowledge_base.md           # What Nina knows about the hotel (German)
+│   ├── evaluation_criteria.md      # How every call is rated after it ends (German)
+│   ├── tool_buchungsanfrage_aufnehmen.json # Webhook tool: booking request
+│   ├── tool_rueckruf_aufnehmen.json  # Webhook tool: callback request
+│   └── tool_verfuegbarkeit_pruefen.json # Webhook tool: free rooms and prices
+├── api/                            # Team area: Django REST API with its own database role
+│   ├── auth_app/                   # Login, logout and the CSRF cookie for the React app
+│   ├── core/                       # Settings, database router, URLs
+│   └── team_app/                   # Booking requests, callbacks and calls, only the status can change
+├── dev/                            # Local PostgreSQL with invented requests and calls for development
+├── docs/
+│   ├── SETUP.md                    # This file
+│   ├── architecture-light.svg      # Architecture diagram (light and dark)
+│   ├── architecture-dark.svg
+│   ├── architecture.archify.json   # Diagram source, built with archify
+│   └── team-area-*.webp            # Screenshots of the team area with invented requests
+├── n8n/
+│   ├── elmblick_anruf_auswertung.json # Workflow export: post-call webhook → HMAC check → Insert → Respond
+│   ├── elmblick_aufraeumen.json    # Workflow export: every night at 03:15 → alte_daten_loeschen()
+│   ├── elmblick_buchungsanfrage.json # Workflow export: Webhook → Code check → If → Insert → Respond → Email
+│   ├── elmblick_rueckrufbitte.json # Workflow export: Webhook → If → Postgres → Respond → Email
+│   ├── elmblick_verfuegbarkeit.json # Workflow export: Webhook → Code check → If → verfuegbarkeit() → Respond
+│   └── elmblick_wochenbericht.json # Workflow export: every Monday at 07:40 → last 7 days → Email
+├── server/
+│   ├── compose.yaml                # n8n, PostgreSQL and the team area API
+│   ├── nginx-n8n.conf              # Only /webhook/ is public
+│   ├── nginx-elmblick.conf         # React app, only /api/ goes to Django
+│   └── .env.example                # Required secrets, without values
+├── sql/
+│   ├── 001_hotel_database.sql      # Database, role and table for callback requests
+│   ├── 002_least_privilege.sql     # Separate owner, hotel_app may only INSERT and SELECT
+│   ├── 003_rooms_and_requests.sql  # Stage 2: room categories, rooms, occupancy, booking requests
+│   ├── 004_demo_data.sql           # Invented occupancy for testing availability
+│   ├── 005_babies.sql              # Babies take no bed, at most one cot per room
+│   ├── 006_availability_function.sql # verfuegbarkeit(): free rooms and price for a stay
+│   ├── 007_calls.sql               # Stage 4: one row per call from the post-call webhook
+│   ├── 008_call_results.sql        # View anruf_ergebnisse: what each call led to
+│   ├── 009_retention.sql           # alte_daten_loeschen(): requests after 30 days, calls after 90
+│   ├── 010_team_role.sql           # Stage 5: role hotel_team, reads requests and calls, changes only the status
+│   └── 011_team_database.sql       # Stage 5: Django's own database team, each role connects only to its database
+├── tests/
+│   ├── 01_availability.sql         # verfuegbarkeit() against the demo stays
+│   ├── 02_double_booking.sql       # Overlapping stays are refused
+│   ├── 03_privileges.sql           # What hotel_app may and may not do
+│   ├── 04_call_results.sql         # Outcome per call in anruf_ergebnisse
+│   ├── 05_retention.sql            # alte_daten_loeschen() keeps everything younger
+│   ├── 06_team_role.sql            # What hotel_team may and may not do
+│   └── 07_team_database.sql        # Each role connects only to the database it needs
+└── web/                            # Team area: React app with TypeScript, Vite and Tailwind CSS
+    └── src/
+        ├── components/             # Pages, lists and cards, with tests next to them
+        └── utils/                  # Formatting of dates, guests and status, with tests
+```
+
+---
+
+## German names
+
+Table and field names are German because the hotel team works with the data:
+
+| German | English |
+| --- | --- |
+| `verfuegbarkeit_pruefen` | check availability |
+| `buchungsanfrage_aufnehmen` | record a booking request |
+| `rueckruf_aufnehmen` | record a callback request |
+| `buchungsanfragen` | booking requests |
+| `rueckrufe` | callbacks |
+| `anrufe` | calls |
+| `telefon` | phone |
+| `anliegen` | request |
+| `erreichbar` | when to reach the caller |
+| `gespeichert` | saved |
+| `fehlt` | missing |
+| `anreise` / `abreise` | arrival / departure |
+| `erwachsene` | adults |
+| `belegungen` | stays (occupancy) |
+| `kanal` | channel |
+| `anruf_ergebnisse` / `ergebnis` | call outcomes / outcome |
+| `offen` / `bestaetigt` / `abgelehnt` | open / confirmed / declined (booking requests) |
+| `offen` / `erledigt` / `nicht_erreicht` | open / done / not reached (callbacks) |

@@ -8,13 +8,13 @@ questions about rooms, prices, breakfast, arrival and house rules, checks
 which rooms are free for a stay and what it costs, records booking requests and
 takes callback requests for the team when a question needs a human.
 
-The conversation runs on **ElevenLabs Agents**, calls come in through a
+The conversation runs on **ElevenLabs Agents**. Calls come in through a
 **Telnyx** SIP trunk. When Nina needs data, she uses webhook tools that call my
 own server, where **n8n** workflows validate the request and query or write to
 **PostgreSQL**. After every call, ElevenLabs sends a signed post-call webhook,
 and n8n stores duration, cost, channel and how ElevenLabs rated the call, so
 the calls can be evaluated with SQL and a weekly report shows the ones that did
-not go well. Everything on the server runs in **Docker** behind **Nginx** on a
+not go well. n8n and PostgreSQL run in **Docker** behind **Nginx** on a
 Hostinger VPS.
 
 The hotel team works through the requests in a **team area** in the browser: a
@@ -35,7 +35,7 @@ a container of its own.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/architecture-dark.svg">
-  <img alt="Architecture: a caller reaches Nina on ElevenLabs through a Telnyx SIP trunk, tests run in the browser. Her webhook tools call Nginx on a Hostinger VPS, which forwards only /webhook/ to n8n. After every call, ElevenLabs sends a signed post-call webhook along the same path. n8n reads from and writes to PostgreSQL and emails the team through Gmail. The n8n editor is reached through an SSH tunnel." src="docs/architecture-light.svg">
+  <img alt="Architecture: a caller reaches Nina on ElevenLabs through a Telnyx SIP trunk, tests run in the browser. Her webhook tools and the signed post-call webhook reach Nginx on a Hostinger VPS, which passes only /webhook/ on to n8n. n8n works on PostgreSQL as the role hotel_app and emails new requests and a weekly report to the team through Gmail. Its editor is reached through an SSH tunnel. The hotel team logs in through the same Nginx, which serves the React app as static files and passes only /api/ on to the Django API. The API works on PostgreSQL as the role hotel_team. The API and the browser report errors to Sentry in the EU." src="docs/architecture-light.svg">
 </picture>
 
 ---
@@ -186,8 +186,8 @@ belongs to the SQL migrations in `sql/`.
 
 On the server, Nginx serves the built React app itself and passes only `/api/`
 on to the API, which runs with Gunicorn in a container next to PostgreSQL and
-n8n and reaches the database inside the Docker network. Every unknown address
-gets `index.html`, so React Router can show the right page.
+n8n and reaches the database inside the Docker network. Every unknown path
+falls back to `index.html`, so React Router can show the right page.
 
 ---
 
@@ -246,8 +246,9 @@ Voice-Agent-Hotel/
 │   ├── elmblick_verfuegbarkeit.json # Workflow export: Webhook → Code check → If → verfuegbarkeit() → Respond
 │   └── elmblick_wochenbericht.json # Workflow export: every Monday at 07:40 → last 7 days → Email
 ├── server/
-│   ├── compose.yaml                # n8n + PostgreSQL
+│   ├── compose.yaml                # n8n, PostgreSQL and the team area API
 │   ├── nginx-n8n.conf              # Only /webhook/ is public
+│   ├── nginx-elmblick.conf         # React app, only /api/ goes to Django
 │   └── .env.example                # Required secrets, without values
 ├── sql/
 │   ├── 001_hotel_database.sql      # Database, role and table for callback requests
@@ -289,17 +290,21 @@ Voice-Agent-Hotel/
   In ElevenLabs the key is stored as a secret, so the language model never
   sees it. Requests without the key get `403`.
 - **Ports bound to localhost.** Docker publishes n8n only on
-  `127.0.0.1:5678`. This matters because Docker writes its own firewall rules
-  in front of `ufw`; a plain `5678:5678` would be reachable from the internet
-  even though `ufw` claims otherwise. PostgreSQL has no published port at all.
+  `127.0.0.1:5678` and the team area API only on `127.0.0.1:8003`. This
+  matters because Docker writes its own firewall rules in front of `ufw`; a
+  plain `5678:5678` would be reachable from the internet even though `ufw`
+  shows the port as blocked. PostgreSQL has no published port at all.
 - **Least privilege.** The workflows use their own role `hotel_app`,
   not the superuser that n8n uses internally. Database and tables belong
   to `hotel_owner`, a role without login. `hotel_app` may only read rooms and
   occupancy, add and read requests and calls, run `verfuegbarkeit()` and
-  run `alte_daten_loeschen()`. A stolen webhook key only allows adding
-  requests. Even the password of `hotel_app` allows no `UPDATE` or `DELETE`;
-  the only thing it can delete is data past its retention period anyway. `CONNECT` on n8n's internal database and on `postgres`
-  is revoked from `PUBLIC`.
+  run `alte_daten_loeschen()`. A stolen webhook key only allows checking
+  availability and adding requests; it can neither read stored requests nor
+  change anything.
+  Even the password of `hotel_app` allows no `UPDATE` or `DELETE`; the only
+  thing it can delete is data past its retention period anyway. `CONNECT` is
+  revoked from `PUBLIC` on every database, so each role connects only to the
+  database it needs.
 - **Signed post-call webhook.** ElevenLabs cannot send a custom header after a
   call, so it signs every message instead (HMAC-SHA256 over timestamp and raw
   body). n8n recalculates the signature with the shared secret, which lives in
@@ -316,7 +321,7 @@ Voice-Agent-Hotel/
   after 30 days and calls after 90 days. It runs every night as `hotel_app`
   but with the rights of its owner (`SECURITY DEFINER` with a fixed
   `search_path`), so `hotel_app` still cannot delete a single row on its own.
-  In ElevenLabs, audio saving is off, so no recordings are stored at all, and
+  In ElevenLabs, audio saving is off, so no audio is stored at all, and
   transcripts are deleted after 30 days like the requests. A recording of a
   voice is more sensitive than text, and the transcript already holds
   everything the team needs.
@@ -333,20 +338,22 @@ Voice-Agent-Hotel/
   Every change needs the CSRF token, login attempts are limited to ten a
   minute, and an unknown user name gets the same answer as a wrong password.
   The API connects as `hotel_team`, which PostgreSQL only allows to read
-  requests and calls and to change the column `status`. A bug in the API can
-  at worst set a wrong status. Django's own users and sessions live in a
-  separate database `team`.
-- **Error reports without guests.** The API and the React app report errors
-  to Sentry, in its EU region. Both turn off what could carry personal data:
+  requests and calls and to change the column `status`. A bug in the API
+  cannot add, delete or rewrite anything; at worst it sets a wrong status.
+  Django's own users and sessions live in a separate database `team`.
+- **Error reports without personal data.** The API and the React app report
+  errors to Sentry, in its EU region. Both turn off what could carry personal data:
   the logged-in user, cookies and request bodies, and in the API also SQL
   values and the local variables of the code, which would otherwise show a
   guest's name or phone number next to the failing line. Without a DSN, while
   developing and in CI, nothing is sent at all.
-- **Secrets stay on the server.** `.env` with the database password and the
-  n8n encryption key is never committed; see `server/.env.example`.
-- **Memory limits.** n8n may use at most 1 GB of RAM and PostgreSQL 512 MB,
-  so the agent cannot take memory away from the other services on the same
-  VPS.
+- **Secrets stay on the server.** `.env` with the database passwords, the n8n
+  encryption key, the Django secret key and the Sentry DSN is never committed;
+  see `server/.env.example`. The DSN of the React app sits in
+  `web/.env.production.local`, which Git ignores as well.
+- **Memory limits.** n8n may use at most 1 GB of RAM, PostgreSQL 512 MB and
+  the team area API 256 MB, so the project cannot take memory away from the
+  other services on the same VPS.
 
 ---
 
@@ -369,6 +376,10 @@ cd /opt/voice-agent
 sudo docker compose up -d
 curl -s http://127.0.0.1:5678/healthz   # {"status":"ok"}
 ```
+
+The team area API in the same file belongs to the Compose profile `team` and
+stays off until step 7, because it needs the repository and passwords that
+only exist after the database is set up.
 
 Then publish the webhook path through Nginx and get a certificate:
 
@@ -431,8 +442,9 @@ So that a cough or a short "mhm" does not cut Nina off, the conversation
 settings ignore short interjections, filter background speech and keep the
 turn eagerness at normal.
 
-The first message greets the caller in the name of the hotel, introduces Nina
-as the AI assistant of the reception and mentions that the call is recorded.
+The first message greets the caller on behalf of the hotel, introduces Nina
+as the AI assistant of the reception and says that the call is recorded. What
+is kept is the transcript as text, never the audio (see [Security](#security)).
 
 Limits used in this project: maximum call duration 480 seconds, end the call
 after 30 seconds of silence, and a monthly spending cap in the ElevenLabs
@@ -488,7 +500,8 @@ will in production. The tests run with `python -m pytest` in `api/` and
 The API is a third service in `server/compose.yaml` and is built from a clone
 of this repository in `/opt/voice-agent/repo`. Run `sql/010` and `sql/011` as
 in step 2, they ask for the passwords of `hotel_team` and `team_django`. Then
-add the three values for the team area to `.env` without printing them:
+add the three values for the team area and its profile to `.env` without
+printing them:
 
 ```bash
 cd /opt/voice-agent
@@ -496,7 +509,8 @@ git clone https://github.com/B-Blarr/Voice-Agent-Hotel.git repo
 cp repo/server/compose.yaml compose.yaml
 ( umask 077; { echo "TEAM_SECRET_KEY=$(openssl rand -hex 32)"; \
   echo "TEAM_DB_PASSWORD=<password of team_django>"; \
-  echo "HOTEL_DB_PASSWORD=<password of hotel_team>"; } >> .env )
+  echo "HOTEL_DB_PASSWORD=<password of hotel_team>"; \
+  echo "COMPOSE_PROFILES=team"; } >> .env )
 sudo docker compose up -d --build team-api
 sudo docker compose exec team-api python manage.py migrate
 sudo docker compose exec team-api python manage.py shell -c \
@@ -570,8 +584,8 @@ curl -s -X POST https://n8n.example.com/webhook/verfuegbarkeit \
 Every push to `main` and every pull request runs
 [`ci.yml`](.github/workflows/ci.yml) on GitHub Actions. It starts an empty
 PostgreSQL 16, applies all migrations from `sql/` in order like on the server
-and then runs the tests in `tests/`. 001 sets the password of `hotel_app`
-interactively, so CI swaps that one line for a throwaway password. Each test
+and then runs the tests in `tests/`. 001, 010 and 011 set passwords
+interactively, so CI swaps those lines for throwaway passwords. Each test
 file runs inside a transaction that is rolled back at the end, and a failing
 `ASSERT` stops the job with a message that says what went wrong.
 
@@ -589,7 +603,7 @@ A second job, `API`, runs the tests of the team area's Django REST API with
 pytest against the same fresh PostgreSQL 16, connected through the real
 `hotel_team` role. They check that nothing is visible without login, that only
 the status can be changed, that login and every change need a CSRF token and
-that repeated failed logins are slowed down.
+that repeated failed logins are blocked for the rest of the minute.
 
 A third job, `Hygiene`, checks that every JSON file in the repository parses
 and scans the whole git history for secrets with

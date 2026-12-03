@@ -52,6 +52,9 @@ services:
     mem_limit: 1g
 
   team-api:
+    # Started only with the profile "team" (COMPOSE_PROFILES=team in .env), so
+    # n8n and PostgreSQL can run before the repository and its passwords exist.
+    profiles: ["team"]
     build: ./repo/api
     restart: unless-stopped
     depends_on:
@@ -61,15 +64,16 @@ services:
     ports:
       - "127.0.0.1:8003:8000"
     environment:
-      SECRET_KEY: ${TEAM_SECRET_KEY:?TEAM_SECRET_KEY is missing in .env}
+      # A missing value stops Django at start with the name of that value.
+      SECRET_KEY: ${TEAM_SECRET_KEY:-}
       DEBUG: "False"
       ALLOWED_HOSTS: elmblick.benjaminblarr.de
       CSRF_TRUSTED_ORIGINS: https://elmblick.benjaminblarr.de
       NUM_PROXIES: 1
       DB_HOST: postgres
       DB_PORT: 5432
-      TEAM_DB_PASSWORD: ${TEAM_DB_PASSWORD:?TEAM_DB_PASSWORD is missing in .env}
-      HOTEL_DB_PASSWORD: ${HOTEL_DB_PASSWORD:?HOTEL_DB_PASSWORD is missing in .env}
+      TEAM_DB_PASSWORD: ${TEAM_DB_PASSWORD:-}
+      HOTEL_DB_PASSWORD: ${HOTEL_DB_PASSWORD:-}
       # Optional: without it the API simply sends no errors to Sentry.
       SENTRY_DSN: ${TEAM_SENTRY_DSN:-}
       TZ: Europe/Berlin

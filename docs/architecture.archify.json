@@ -3,11 +3,11 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "Voice Agent Hotel, architecture",
-    "subtitle": "Nina, the AI receptionist of the fictional Hotel Elmblick",
+    "subtitle": "Nina, the AI receptionist of the fictional Hotel Elmblick, and the team area behind her",
     "quality_profile": "showcase",
     "viewBox": [
-      1000,
-      830
+      1020,
+      950
     ],
     "views": [
       {
@@ -48,16 +48,32 @@
         "note": "After every call ElevenLabs sends a signed webhook. n8n checks the signature and stores ten fields, no number, no transcript."
       },
       {
+        "id": "team",
+        "label": "The team area",
+        "focus": [
+          "team",
+          "nginx",
+          "web",
+          "api",
+          "pg",
+          "sentry"
+        ],
+        "note": "The team logs in through the React app. Nginx passes /api/ to Django, which may change nothing but the status of a request."
+      },
+      {
         "id": "public",
         "label": "What is public",
         "focus": [
           "tool",
           "postcall",
+          "team",
           "nginx",
           "n8n",
+          "web",
+          "api",
           "admin"
         ],
-        "note": "Only /webhook/ reaches n8n, which answers 403 without the key and 401 without a valid signature. The editor needs an SSH tunnel."
+        "note": "On n8n. only /webhook/ is public, on elmblick. the React app and /api/. The editor needs an SSH tunnel, the team a login."
       }
     ],
     "output": "architecture.html"
@@ -151,7 +167,7 @@
       "id": "nginx",
       "type": "security",
       "label": "Nginx",
-      "sublabel": "TLS, only /webhook/",
+      "sublabel": "TLS, two subdomains",
       "pos": [
         510,
         420
@@ -179,10 +195,10 @@
       "id": "pg",
       "type": "database",
       "label": "PostgreSQL 16",
-      "sublabel": "rooms, stays, requests, calls",
+      "sublabel": "databases hotel, team and n8n",
       "pos": [
-        760,
-        570
+        635,
+        720
       ],
       "size": [
         190,
@@ -209,11 +225,11 @@
       "label": "Gmail",
       "sublabel": "SMTP, team email",
       "pos": [
-        510,
+        250,
         720
       ],
       "size": [
-        190,
+        170,
         72
       ]
     },
@@ -225,6 +241,62 @@
       "pos": [
         760,
         230
+      ],
+      "size": [
+        190,
+        72
+      ]
+    },
+    {
+      "id": "team",
+      "type": "external",
+      "label": "Hotel team",
+      "sublabel": "browser, login",
+      "pos": [
+        250,
+        420
+      ],
+      "size": [
+        170,
+        72
+      ]
+    },
+    {
+      "id": "web",
+      "type": "frontend",
+      "label": "React app",
+      "sublabel": "team area, static build",
+      "pos": [
+        760,
+        420
+      ],
+      "size": [
+        190,
+        72
+      ]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "Team API",
+      "sublabel": "Django, Gunicorn, Docker",
+      "pos": [
+        760,
+        570
+      ],
+      "size": [
+        190,
+        72
+      ]
+    },
+    {
+      "id": "sentry",
+      "type": "external",
+      "label": "Sentry (EU)",
+      "sublabel": "error reports",
+      "pos": [
+        760,
+        850
       ],
       "size": [
         190,
@@ -250,7 +322,9 @@
       "wraps": [
         "nginx",
         "n8n",
-        "pg"
+        "pg",
+        "web",
+        "api"
       ],
       "pad": 20
     }
@@ -310,7 +384,7 @@
       "id": "n8n-pg",
       "from": "n8n",
       "to": "pg",
-      "label": "SQL"
+      "label": "SQL as hotel_app"
     },
     {
       "id": "admin-n8n",
@@ -323,9 +397,9 @@
       "id": "n8n-gmail",
       "from": "n8n",
       "to": "gmail",
-      "label": "new request",
+      "label": "new requests, weekly report",
       "fromSide": "bottom",
-      "toSide": "top"
+      "toSide": "right"
     },
     {
       "id": "agent-postcall",
@@ -342,7 +416,65 @@
       "label": "HTTPS + HMAC",
       "variant": "security",
       "fromSide": "bottom",
-      "toSide": "right"
+      "toSide": "top"
+    },
+    {
+      "id": "team-nginx",
+      "from": "team",
+      "to": "nginx",
+      "label": "HTTPS, session",
+      "variant": "security",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "nginx-web",
+      "from": "nginx",
+      "to": "web",
+      "label": "files",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "nginx-api",
+      "from": "nginx",
+      "to": "api",
+      "label": "/api/ only",
+      "variant": "emphasis"
+    },
+    {
+      "id": "api-pg",
+      "from": "api",
+      "to": "pg",
+      "label": "SQL as hotel_team"
+    },
+    {
+      "id": "api-sentry",
+      "from": "api",
+      "to": "sentry",
+      "label": "errors",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "team-sentry",
+      "from": "team",
+      "to": "sentry",
+      "label": "errors from the browser",
+      "variant": "dashed",
+      "fromSide": "left",
+      "toSide": "left",
+      "via": [
+        [
+          215,
+          456
+        ],
+        [
+          215,
+          886
+        ]
+      ]
     }
   ],
   "cards": [
@@ -352,11 +484,12 @@
       "items": [
         "invalid input comes back as ok false with the reason",
         "every request and every call keeps the ElevenLabs conversation ID",
-        "every other path answers 404, the editor too",
+        "Nginx passes only /webhook/ to n8n, other paths get 404",
         "PostgreSQL itself refuses double bookings",
         "the team email goes out after Nina has her answer",
         "a tampered or outdated call webhook gets 401",
-        "a nightly job deletes requests after 30 days, calls after 90"
+        "a nightly job deletes requests after 30 days, calls after 90",
+        "errors reach Sentry without user data, cookies or bodies"
       ]
     },
     {
@@ -366,7 +499,7 @@
         "a call ends after eight minutes at the latest",
         "30 seconds of silence end the call",
         "monthly spending cap at ElevenLabs",
-        "n8n capped at 1 GB, PostgreSQL at 512 MB"
+        "n8n capped at 1 GB, PostgreSQL 512 MB, team API 256 MB"
       ]
     },
     {
@@ -376,7 +509,8 @@
         "live on a German local number via Telnyx",
         "checks free rooms and prices from PostgreSQL",
         "records booking and callback requests for the team",
-        "stores every call for evaluation with SQL"
+        "stores every call for evaluation with SQL",
+        "team area live at elmblick.benjaminblarr.de/team"
       ]
     }
   ]

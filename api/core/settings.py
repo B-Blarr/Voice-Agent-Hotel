@@ -153,6 +153,26 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 # "manage.py check --deploy" need not ask Django to do it a second time.
 SILENCED_SYSTEM_CHECKS = ["security.W004", "security.W008"]
 
+# Errors on the server go to Sentry (EU region). Without a DSN, locally and in
+# CI, nothing is sent. Guests' names and phone numbers must never end up in an
+# error report, so no user, no cookies, no request bodies, no SQL values and no
+# local variables of the code are collected.
+SENTRY_DSN = os.getenv("SENTRY_DSN")
+if SENTRY_DSN:
+    import sentry_sdk
+
+    sentry_sdk.init(
+        dsn=SENTRY_DSN,
+        environment="production",
+        data_collection={
+            "user_info": False,
+            "cookies": {"mode": "off"},
+            "http_bodies": [],
+            "database_query_data": False,
+            "stack_frame_variables": False,
+        },
+    )
+
 # Cookies only over HTTPS, except while developing locally.
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG

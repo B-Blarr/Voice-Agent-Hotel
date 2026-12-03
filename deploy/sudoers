@@ -1,0 +1,6 @@
+# Installed as /etc/sudoers.d/voice-agent-deploy (see docs/SETUP.md).
+# deploy/deploy.sh may run exactly these three commands as root without a
+# password, nothing else. The arguments have to match word for word.
+benni ALL=(root) NOPASSWD: /usr/bin/docker compose -f /opt/voice-agent/compose.yaml config --quiet
+benni ALL=(root) NOPASSWD: /usr/bin/docker compose -f /opt/voice-agent/compose.yaml up --detach --build team-api
+benni ALL=(root) NOPASSWD: /usr/bin/docker compose -f /opt/voice-agent/compose.yaml exec -T team-api python manage.py migrate --noinput

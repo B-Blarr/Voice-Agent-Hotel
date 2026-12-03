@@ -61,7 +61,7 @@ API that may change nothing but the status of a request.
 | React + TypeScript       | Team area, built with Vite, React Router and Tailwind CSS       |
 | Docker Compose, Nginx    | Containers and reverse proxy on a Hostinger VPS, TLS from Let's Encrypt |
 | Sentry (EU)              | Error reports from the API and the React app                    |
-| GitHub Actions           | Migrations, SQL, API and web tests, secret scan                 |
+| GitHub Actions           | Migrations, SQL, API and web tests, secret scan, deployment     |
 | pytest, Vitest           | Tests of the API and of the React app                           |
 
 ---
@@ -237,6 +237,10 @@ other.
   Django admin and the browsable API exist only while developing. Errors go to
   Sentry in the EU without user, cookies, request bodies, SQL values or local
   variables.
+- **Deploy keys that can do one thing.** The key that uploads the React app
+  may only run rsync into its folder, the key for the API may only start one
+  script, which deploys nothing but commits from `main`. Docker runs as root
+  for exactly three commands of that script.
 - **Guardrails and limits.** ElevenLabs ends a call on prompt injection
   attempts and blocks sexual, harassing or violent answers. Medical, legal,
   political and religious categories stay off because they would block normal
@@ -275,7 +279,9 @@ Every push to `main` and every pull request runs
 | `06_team_role.sql` | `hotel_team` may read requests, callbacks and calls and change only the status of a booking request or a callback |
 | `07_team_database.sql` | Each role connects only to the database it needs, and Django owns only its own database `team` |
 
-The agent itself is tested in ElevenLabs (see [Model choice](#model-choice)),
+After a merge, two more jobs roll out the React app and the API
+([docs/SETUP.md](docs/SETUP.md#8-continuous-deployment)). The agent itself is
+tested in ElevenLabs (see [Model choice](#model-choice)),
 the workflows with curl ([docs/SETUP.md](docs/SETUP.md#testing-the-webhook)).
 
 ---

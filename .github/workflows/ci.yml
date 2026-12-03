@@ -200,3 +200,118 @@ jobs:
       # Known false positives are listed by fingerprint in .gitleaksignore.
       - name: Scan history for secrets
         run: '"$RUNNER_TEMP/gitleaks" git . --redact --verbose --no-banner'
+
+  # Both deploy jobs run only after a push to main, once every check above is
+  # green. The repository variable DEPLOY_MODE decides what they do: anything
+  # but "deploy" (or no variable at all) only reports what would change.
+  deploy-web:
+    name: Deploy web
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [database, api, web, hygiene]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    concurrency:
+      group: deploy-web
+      cancel-in-progress: false
+
+    defaults:
+      run:
+        working-directory: web
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The DSN only exists in production builds, so errors from development
+      # never reach Sentry.
+      - name: Build
+        run: npm run build
+        env:
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+
+      # ssh refuses a private key file that others can read, hence chmod 600.
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+        env:
+          DEPLOY_KEY: ${{ secrets.WEB_DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+
+      # On the server this key runs rrsync, which allows nothing but rsync into
+      # /var/www/elmblick. The target "/" is therefore that directory.
+      - name: Upload
+        run: |
+          rsync -rltv --delete --chmod=D755,F644 ${DRY_RUN:+--dry-run} \
+            -e "ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes" \
+            dist/ "$SSH_USER@$SSH_HOST:/"
+        env:
+          DRY_RUN: ${{ vars.DEPLOY_MODE != 'deploy' && 'yes' || '' }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+
+      # Nginx answers a missing file with index.html and status 200, so a broken
+      # rollout would look fine. A script that comes back as HTML gives it away.
+      - name: Verify
+        if: vars.DEPLOY_MODE == 'deploy'
+        run: |
+          page=$(curl -sS -o /dev/null -w '%{http_code} %{content_type}' https://elmblick.benjaminblarr.de/team)
+          echo "/team: $page"
+          echo "$page" | grep -q '^200 text/html'
+          script=$(basename "$(find dist/assets -name '*.js' -print -quit)")
+          type=$(curl -sS -o /dev/null -w '%{http_code} %{content_type}' "https://elmblick.benjaminblarr.de/assets/$script")
+          echo "$script: $type"
+          echo "$type" | grep -Eq '^200 (application|text)/javascript'
+
+  deploy-api:
+    name: Deploy API
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [database, api, web, hygiene]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    concurrency:
+      group: deploy-api
+      cancel-in-progress: false
+
+    steps:
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+        env:
+          DEPLOY_KEY: ${{ secrets.API_DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+
+      # On the server this key can only run deploy/deploy.sh (a forced command).
+      # It receives the mode and exactly the commit these checks tested.
+      - name: Deploy
+        run: |
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes \
+            "$SSH_USER@$SSH_HOST" "$MODE $GITHUB_SHA"
+        env:
+          MODE: ${{ vars.DEPLOY_MODE == 'deploy' && 'deploy' || 'check' }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+
+      # Without a login the API must answer 403 as JSON. HTML or a 502 would
+      # mean Nginx does not reach the container.
+      - name: Verify
+        if: vars.DEPLOY_MODE == 'deploy'
+        run: |
+          answer=$(curl -sS -o /dev/null -w '%{http_code} %{content_type}' https://elmblick.benjaminblarr.de/api/auth/me/)
+          echo "/api/auth/me/: $answer"
+          echo "$answer" | grep -q '^403 application/json'

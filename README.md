@@ -236,7 +236,8 @@ other.
   a minute and the same answer for an unknown user and a wrong password. The
   Django admin and the browsable API exist only while developing. Errors go to
   Sentry in the EU without user, cookies, request bodies, SQL values or local
-  variables.
+  variables. The source maps that make them readable go to Sentry only,
+  never to the server.
 - **Deploy keys that can do one thing.** The key that uploads the React app
   may only run rsync into its folder, the key for the API may only start one
   script, which deploys nothing but commits from `main`. Docker runs as root

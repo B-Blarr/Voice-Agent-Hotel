@@ -231,11 +231,21 @@ jobs:
         run: npm ci
 
       # The DSN only exists in production builds, so errors from development
-      # never reach Sentry.
+      # never reach Sentry. With the token, the build uploads its source maps
+      # to Sentry and deletes them again (see vite.config.ts).
       - name: Build
         run: npm run build
         env:
           VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+
+      # A source map on the server would hand out the readable source code.
+      - name: Check that no source map is left
+        run: |
+          if find dist -name '*.map' | grep .; then
+            echo "::error::Source maps found in dist/"
+            exit 1
+          fi
 
       # ssh refuses a private key file that others can read, hence chmod 600.
       - name: Set up SSH

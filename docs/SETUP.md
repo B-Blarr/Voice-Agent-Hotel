@@ -194,16 +194,78 @@ scp -r dist vps:/tmp/elmblick-dist
 rsync -a --delete --chmod=D755,F644 /tmp/elmblick-dist/ /var/www/elmblick/ && rm -r /tmp/elmblick-dist
 ```
 
-An update of the API pulls the repository, copies `compose.yaml` again, since
-the running copy lives outside the clone, and rebuilds the container:
+From here on, every merge to `main` rolls out both parts, see step 8.
+
+### 8. Continuous deployment
+
+After a push to `main` and green checks, two jobs in `ci.yml` roll out the
+team area. Each uses its own SSH key, and each key can do exactly one thing on
+the server:
+
+- **Deploy web** builds the React app and uploads it with rsync. Its key runs
+  `rrsync`, which allows nothing but rsync into `/var/www/elmblick`.
+- **Deploy API** sends the tested commit to `deploy/deploy.sh`, the forced
+  command of its key. The script accepts only commits that are on `main` at
+  GitHub and ahead of the deployed one. It moves the clone forward, replaces
+  `compose.yaml`, rebuilds the container and runs `migrate`. It stops when a
+  file from `sql/` has not been run on the server yet.
+
+Docker needs root, and a runner cannot type a password. `deploy/sudoers`
+allows exactly the three `docker compose` commands of the script without one,
+word for word.
+
+On Windows, create one key per job and press Enter twice for no passphrase:
+
+```powershell
+ssh-keygen -t ed25519 -C "github-actions voice-agent web" -f "$env:USERPROFILE\.ssh\voice-agent_web_deploy"
+ssh-keygen -t ed25519 -C "github-actions voice-agent api" -f "$env:USERPROFILE\.ssh\voice-agent_api_deploy"
+```
+
+On the server, `~/.ssh/authorized_keys` gets one line per key: the options,
+then the content of the matching `.pub` file.
+
+```
+command="/usr/bin/rrsync /var/www/elmblick",restrict ssh-ed25519 AAAA... github-actions voice-agent web
+command="/opt/voice-agent/deploy.sh",restrict ssh-ed25519 AAAA... github-actions voice-agent api
+```
+
+Then install the script, the sudo rule and the list of SQL files that already
+ran. The script and the rule are copies outside the clone, so a commit cannot
+change what the key may do:
 
 ```bash
 cd /opt/voice-agent
-git -C repo pull
-diff compose.yaml repo/server/compose.yaml   # review what changes
-cp repo/server/compose.yaml compose.yaml
-sudo docker compose up -d --build team-api
+git -C repo fetch
+git -C repo show origin/main:deploy/deploy.sh > /tmp/deploy.sh
+install -m 700 /tmp/deploy.sh deploy.sh && rm /tmp/deploy.sh
+git -C repo show origin/main:deploy/sudoers > /tmp/voice-agent-deploy
+sudo visudo -cf /tmp/voice-agent-deploy
+sudo install -m 440 -o root -g root /tmp/voice-agent-deploy /etc/sudoers.d/voice-agent-deploy
+rm /tmp/voice-agent-deploy
+git -C repo ls-files sql > sql_applied
 ```
+
+On GitHub, under **Settings → Secrets and variables → Actions**:
+
+| Secret | Value |
+| --- | --- |
+| `SSH_HOST`, `SSH_USER` | Address of the server and the user the keys belong to |
+| `SSH_KNOWN_HOSTS` | The server's public host key line, from `ssh-keyscan -t ed25519 <host>` |
+| `WEB_DEPLOY_KEY`, `API_DEPLOY_KEY` | The two private keys, complete with the BEGIN and END lines |
+| `VITE_SENTRY_DSN` | DSN of the Sentry project for the React app (optional) |
+
+As long as the variable `DEPLOY_MODE` is not `deploy`, both jobs only report
+what they would do (`rsync --dry-run` and `deploy.sh check`). Read that log
+once, then set the variable to `deploy` and re-run the jobs.
+
+Three things stay manual:
+
+- **A new SQL migration:** run it as in step 2, then
+  `echo sql/012_example.sql >> /opt/voice-agent/sql_applied` and re-run the job.
+- **A new `deploy/deploy.sh` or `deploy/sudoers`:** install it as above. The
+  script points out when the copy on the server is older.
+- **Undoing a deploy:** the script never goes backwards, so revert the change
+  on `main` and let it roll out again.
 
 ---
 
@@ -289,6 +351,9 @@ Voice-Agent-Hotel/
 │   ├── auth_app/                   # Login, logout and the CSRF cookie for the React app
 │   ├── core/                       # Settings, database router, URLs
 │   └── team_app/                   # Booking requests, callbacks and calls, only the status can change
+├── deploy/
+│   ├── deploy.sh                   # Forced command of the API deploy key
+│   └── sudoers                     # The three docker compose commands it may run as root
 ├── dev/                            # Local PostgreSQL with invented requests and calls for development
 ├── docs/
 │   ├── SETUP.md                    # This file

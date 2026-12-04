@@ -12,7 +12,8 @@ The conversation runs on ElevenLabs Agents. When Nina needs data, she calls
 webhooks on my own server, where n8n checks the request and reads from and
 writes to PostgreSQL. Every call is stored and rated after it ends. The hotel
 team works through the requests in a team area: a React app with a Django REST
-API that may change nothing but the status of a request.
+API that may change nothing but the status of a request. An MCP server lets
+Claude answer questions about Nina's calls, without ever seeing a name.
 
 > **Status:** Nina is live under a German local number (05352, Schöningen;
 > number on request). She checks free rooms, records booking requests and takes
@@ -44,6 +45,10 @@ API that may change nothing but the status of a request.
 - **A team area that can only change a status.** React with TypeScript and a
   Django REST API with session login and CSRF, connected through a role that
   may update one column ([Team area](#team-area)).
+- **An MCP server that cannot leak names.** Claude reads Nina's calls and the
+  open requests through four read-only tools. The database role behind them
+  may read numbers, dates and statuses column by column, but no personal data
+  ([MCP server](#mcp-server)).
 - **A model choice backed by measurements.** Three models, seven agent tests,
   five runs each ([Model choice](#model-choice)).
 
@@ -61,6 +66,7 @@ API that may change nothing but the status of a request.
 | React + TypeScript       | Team area, built with Vite, React Router and Tailwind CSS       |
 | Docker Compose, Nginx    | Containers and reverse proxy on a Hostinger VPS, TLS from Let's Encrypt |
 | Sentry (EU)              | Error reports from the API and the React app                    |
+| MCP Python SDK           | Read-only MCP server for Claude Desktop and Claude Code         |
 | GitHub Actions           | Migrations, SQL, API and web tests, secret scan, deployment     |
 | pytest, Vitest           | Tests of the API and of the React app                           |
 
@@ -166,6 +172,32 @@ to the SQL migrations in `sql/`.
 
 ---
 
+## MCP server
+
+Nina answers guests, the MCP server answers me. In Claude Desktop or Claude
+Code I can ask "How did Nina's calls go this week, and what is still open?",
+and Claude picks the tools it needs from `mcp_server/`:
+
+- `call_statistics`: calls, minutes, cost, ratings and what the calls led to
+- `list_calls`: single calls with time, duration, outcome and rating
+- `open_requests`: booking requests and callbacks the team has not handled
+  yet, with how long they have been waiting
+- `check_availability`: free rooms and prices, through the same database
+  function Nina uses on the phone
+
+A prompt `weekly_review` bundles them into a review of the last seven days.
+
+The server is built with the official MCP Python SDK and runs on my computer.
+It reaches the database on the server through an SSH tunnel and connects as
+`hotel_mcp`. That role may read numbers, dates and statuses but not a single
+name, phone number, wish or call title: PostgreSQL grants `SELECT` column by
+column, and every connection is opened read-only on top. Even a bug in the
+server cannot hand out personal data, and a test checks that no answer
+contains any. The hotel team sees names and numbers in its team area; this
+server is for numbers and trends.
+
+---
+
 ## Design decisions
 
 - **Nina takes every call, the team calls back.** She is the first point of
@@ -209,13 +241,15 @@ other.
   which is reached through an SSH tunnel. On the elmblick subdomain it serves
   the React app and passes only `/api/` on. Docker publishes n8n and the API on
   `127.0.0.1` alone, because Docker's own firewall rules would otherwise bypass
-  `ufw`. PostgreSQL has no published port at all.
+  `ufw`. PostgreSQL is published on `127.0.0.1` too, only for the SSH tunnel of
+  the MCP server.
 - **Least privilege.** Database and tables belong to `hotel_owner`, a role
   without login. The workflows use `hotel_app`, which may read rooms, add and
   read requests and calls and run two functions, but never `UPDATE` or
   `DELETE`. The API uses `hotel_team`, which may read requests and calls and
-  change only the column `status`. Each role connects only to the database it
-  needs. A stolen webhook key allows checking availability and adding
+  change only the column `status`. The MCP server uses `hotel_mcp`, which may
+  read selected columns and change nothing. Each role connects only to the
+  database it needs. A stolen webhook key allows checking availability and adding
   requests; it can neither read stored requests nor change anything.
 - **Authenticated webhooks.** The webhook tools send a shared key in a header, stored
   in ElevenLabs as a secret the LLM never sees. ElevenLabs cannot send a header
@@ -256,7 +290,7 @@ other.
 ## Tests
 
 Every push to `main` and every pull request runs
-[`ci.yml`](.github/workflows/ci.yml) with four jobs, all required for `main`:
+[`ci.yml`](.github/workflows/ci.yml) with five jobs, all required for `main`:
 
 - **Database:** applies every migration from `sql/` to an empty PostgreSQL 16
   and runs the SQL tests below, each inside a transaction that is rolled back
@@ -264,6 +298,9 @@ Every push to `main` and every pull request runs
   `hotel_team` role: nothing is visible without login, only the status can
   change, login and every change need a CSRF token, and repeated failed logins
   are blocked for the rest of the minute
+- **MCP:** calls every tool through a real MCP client against the same
+  database as `hotel_mcp`, and checks that no answer contains a name, a phone
+  number or a wish
 - **Web:** ESLint, Prettier, Vitest with Testing Library and the production
   build with the type check. Component tests find buttons by role and label,
   the way a person or a screen reader does
@@ -279,6 +316,7 @@ Every push to `main` and every pull request runs
 | `05_retention.sql` | `alte_daten_loeschen()`, called as `hotel_app`, deletes only rows older than 30 or 90 days |
 | `06_team_role.sql` | `hotel_team` may read requests, callbacks and calls and change only the status of a booking request or a callback |
 | `07_team_database.sql` | Each role connects only to the database it needs, and Django owns only its own database `team` |
+| `08_mcp_role.sql` | `hotel_mcp` may read numbers, dates and statuses but no names, phone numbers, wishes or call titles, `SELECT *` fails, and nothing can be changed |
 
 After a merge, two more jobs roll out the React app and the API
 ([docs/SETUP.md](docs/SETUP.md#8-continuous-deployment)). The agent itself is
@@ -348,8 +386,10 @@ the LLM; voice and telephony are the larger part.
 5. **Team area** (done, live)
 6. **Hotel website:** the public site of Hotel Elmblick in the same React app,
    with rooms and prices from the same database Nina uses
-7. **MCP server:** read-only tools, so an assistant like Claude can answer
-   questions about Nina's calls and requests
+7. **MCP server** (done): read-only tools, so Claude can answer questions
+   about Nina's calls and requests
+8. **MCP server on the server:** reachable over HTTPS with a login, so the
+   assistant on my portfolio can answer questions about Nina live
 
 ---
 
@@ -357,4 +397,5 @@ the LLM; voice and telephony are the larger part.
 
 Setup and operations are described in [docs/SETUP.md](docs/SETUP.md): server,
 database, n8n, ElevenLabs, the phone number, the team area locally and on the
-server, testing the webhooks, evaluation queries and the project structure.
+server, continuous deployment, the MCP server, testing the webhooks,
+evaluation queries and the project structure.

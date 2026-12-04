@@ -1,0 +1,4 @@
+mcp==2.3.0
+psycopg==3.3.8
+psycopg-binary==3.3.8
+python-dotenv==1.2.2

@@ -60,8 +60,9 @@ to `sql/006_availability_function.sql` add rooms, occupancy, booking requests
 and the availability function for stage 2, `sql/007_calls.sql` to
 `sql/009_retention.sql` the call table, the outcome view and the retention
 function for stage 4. `sql/010_team_role.sql` and `sql/011_team_database.sql`
-add the role and the database for the team area of stage 5. The passwords are
-set interactively with `\password`.
+add the role and the database for the team area of stage 5,
+`sql/012_mcp_role.sql` the read-only role of the MCP server (step 9). The
+passwords are set interactively with `\password`.
 
 ### 3. n8n
 
@@ -267,6 +268,73 @@ Three things stay manual:
 - **Undoing a deploy:** the script never goes backwards, so revert the change
   on `main` and let it roll out again.
 
+### 9. MCP server
+
+The MCP server in `mcp_server/` runs on your computer and is started by Claude
+Desktop or Claude Code. It reads as `hotel_mcp`, either from the local
+database of step 6 or through an SSH tunnel from the server.
+
+**Locally.** Create the role in the local database, set up the server and run
+its tests (PowerShell, from the repository root):
+
+```powershell
+docker compose -f dev/compose.yaml exec postgres psql -U n8n -d hotel -f /sql/012_mcp_role.sql
+cd mcp_server
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
+Copy-Item .env.example .env   # both passwords: lokal
+python -m pytest
+```
+
+`\password hotel_mcp` asks for the password twice; locally it is `lokal` like
+every other role.
+
+**Claude Desktop.** Add the server to `claude_desktop_config.json`, next to the
+other top-level keys of the file. Depending on the installation it lies in
+`%APPDATA%\Claude\` or in a folder below `%LOCALAPPDATA%\Claude-Data\`:
+
+```json
+"mcpServers": {
+  "hotel-elmblick": {
+    "command": "C:/path/to/Voice-Agent-Hotel/mcp_server/.venv/Scripts/python.exe",
+    "args": ["C:/path/to/Voice-Agent-Hotel/mcp_server/server.py"],
+    "env": { "MCP_ENV_FILE": "live.env" }
+  }
+}
+```
+
+Without the line `env` it reads the local database from `.env`. Quit Claude
+Desktop completely after saving, the servers are started with the app.
+
+**Claude Code.** One command adds the same server for every project:
+
+```powershell
+claude mcp add --env MCP_ENV_FILE=live.env --transport stdio --scope user hotel-elmblick -- "C:/path/to/Voice-Agent-Hotel/mcp_server/.venv/Scripts/python.exe" "C:/path/to/Voice-Agent-Hotel/mcp_server/server.py"
+```
+
+`claude mcp list` shows whether it connects, `/mcp` inside a session lists its
+tools.
+
+**The live data.** On the server, PostgreSQL is published on `127.0.0.1:15432`
+only (`server/compose.yaml`). Run `sql/012_mcp_role.sql` there as in step 2
+with a strong password, then add it to the list of step 8:
+
+```bash
+echo sql/012_mcp_role.sql >> /opt/voice-agent/sql_applied
+```
+
+On your computer, copy `live.env.example` to `live.env`, enter that password
+and open the tunnel before asking Claude:
+
+```powershell
+ssh -N -L 15433:127.0.0.1:15432 vps
+```
+
+Port 15433 on your computer then leads to the database on the server. It is
+not 15432, because the local database of step 6 already listens there. When
+the tunnel is closed, the tools answer that the database cannot be reached.
+
 ---
 
 ## Testing the webhook
@@ -361,6 +429,10 @@ Voice-Agent-Hotel/
 │   ├── architecture-dark.svg
 │   ├── architecture.archify.json   # Diagram source, built with archify
 │   └── team-area-*.webp            # Screenshots of the team area with invented requests
+├── mcp_server/                     # Read-only MCP server for Claude Desktop and Claude Code
+│   ├── server.py                   # Tools call_statistics, list_calls, open_requests, check_availability
+│   ├── db.py                       # Connection as hotel_mcp, read-only
+│   └── tests/                      # Every tool through a real MCP client
 ├── n8n/
 │   ├── elmblick_anruf_auswertung.json # Workflow export: post-call webhook → HMAC check → Insert → Respond
 │   ├── elmblick_aufraeumen.json    # Workflow export: every night at 03:15 → alte_daten_loeschen()
@@ -369,7 +441,7 @@ Voice-Agent-Hotel/
 │   ├── elmblick_verfuegbarkeit.json # Workflow export: Webhook → Code check → If → verfuegbarkeit() → Respond
 │   └── elmblick_wochenbericht.json # Workflow export: every Monday at 07:40 → last 7 days → Email
 ├── server/
-│   ├── compose.yaml                # n8n, PostgreSQL and the team area API
+│   ├── compose.yaml                # n8n, PostgreSQL and the team area API, PostgreSQL also on 127.0.0.1:15432
 │   ├── nginx-n8n.conf              # Only /webhook/ is public
 │   ├── nginx-elmblick.conf         # React app, only /api/ goes to Django
 │   └── .env.example                # Required secrets, without values
@@ -384,7 +456,8 @@ Voice-Agent-Hotel/
 │   ├── 008_call_results.sql        # View anruf_ergebnisse: what each call led to
 │   ├── 009_retention.sql           # alte_daten_loeschen(): requests after 30 days, calls after 90
 │   ├── 010_team_role.sql           # Stage 5: role hotel_team, reads requests and calls, changes only the status
-│   └── 011_team_database.sql       # Stage 5: Django's own database team, each role connects only to its database
+│   ├── 011_team_database.sql       # Stage 5: Django's own database team, each role connects only to its database
+│   └── 012_mcp_role.sql            # Stage 7: role hotel_mcp, reads selected columns, no personal data
 ├── tests/
 │   ├── 01_availability.sql         # verfuegbarkeit() against the demo stays
 │   ├── 02_double_booking.sql       # Overlapping stays are refused
@@ -392,7 +465,8 @@ Voice-Agent-Hotel/
 │   ├── 04_call_results.sql         # Outcome per call in anruf_ergebnisse
 │   ├── 05_retention.sql            # alte_daten_loeschen() keeps everything younger
 │   ├── 06_team_role.sql            # What hotel_team may and may not do
-│   └── 07_team_database.sql        # Each role connects only to the database it needs
+│   ├── 07_team_database.sql        # Each role connects only to the database it needs
+│   └── 08_mcp_role.sql             # What hotel_mcp may read and that it sees no personal data
 └── web/                            # Team area: React app with TypeScript, Vite and Tailwind CSS
     └── src/
         ├── components/             # Pages, lists and cards, with tests next to them

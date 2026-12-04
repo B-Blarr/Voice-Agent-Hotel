@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/react';
 import { useEffect, useState } from 'react';
 import type { BookingRequest, BookingStatus } from '../types';
 import { getCookie } from '../utils/cookies';
@@ -47,6 +48,11 @@ export function BookingRequestList({ onSessionExpired }: BookingRequestListProps
           return;
         }
         setRequests(data);
+      } catch (reason) {
+        if (!ignore) {
+          Sentry.captureException(reason);
+          setError('Die Buchungsanfragen konnten nicht geladen werden.');
+        }
       } finally {
         if (!ignore) {
           setIsLoading(false);
@@ -94,6 +100,9 @@ export function BookingRequestList({ onSessionExpired }: BookingRequestListProps
       const name = requests.find((request) => request.id === id)?.name;
       setNotice(`Anfrage von ${name} ${STATUS_NOTICES[status]}.`);
       setRequests((current) => current.filter((request) => request.id !== id));
+    } catch (reason) {
+      Sentry.captureException(reason);
+      setError('Der Status konnte nicht geändert werden.');
     } finally {
       setPendingId(null);
     }

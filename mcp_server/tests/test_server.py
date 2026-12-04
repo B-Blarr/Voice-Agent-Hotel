@@ -96,6 +96,7 @@ async def test_call_statistics_counts_ratings_and_outcomes(hotel_rows):
     assert statistics["failed"] >= 1
     assert statistics["booking_requests"] >= 1
     assert statistics["callbacks"] >= 1
+    assert statistics["calls_with_cost"] >= 2
     assert statistics["cost_usd"] >= 0.3
 
 

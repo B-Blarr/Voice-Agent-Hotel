@@ -22,7 +22,9 @@ server = MCPServer(
         "Read-only access to the calls of Nina, the AI receptionist of the fictional Hotel "
         "Elmblick, to the open booking and callback requests and to room availability. "
         "Values such as 'buchungsanfrage' or 'offen' are German because they come from the "
-        "hotel's database. No personal data is available."
+        "hotel's database. Names, phone numbers, wishes and the concern of a callback are left "
+        "out on purpose: the hotel team sees them in its team area, this server is for numbers "
+        "and trends."
     ),
 )
 
@@ -36,7 +38,10 @@ class CallStatistics(BaseModel):
     calls: int
     total_minutes: float
     average_seconds: int
-    cost_usd: float
+    cost_usd: float | None = Field(
+        description="Sum over the calls with a known cost, null if no call has one."
+    )
+    calls_with_cost: int
     passed: int = Field(description="Calls ElevenLabs rated as successful.")
     failed: int = Field(description="Calls ElevenLabs rated as failed.")
     unrated: int
@@ -108,7 +113,8 @@ def call_statistics(days: Days = 7) -> CallStatistics:
         SELECT count(*) AS calls,
                round(coalesce(sum(dauer_sek), 0) / 60.0, 1) AS total_minutes,
                coalesce(round(avg(dauer_sek)), 0) AS average_seconds,
-               coalesce(sum(kosten_usd), 0) AS cost_usd,
+               sum(kosten_usd) AS cost_usd,
+               count(kosten_usd) AS calls_with_cost,
                count(*) FILTER (WHERE erfolgreich = 'success') AS passed,
                count(*) FILTER (WHERE erfolgreich = 'failure') AS failed,
                count(*) FILTER (WHERE erfolgreich IS DISTINCT FROM 'success'
@@ -153,7 +159,12 @@ def list_calls(
 
 @server.tool(annotations=READ_ONLY)
 def open_requests() -> OpenRequests:
-    """List the booking requests and callbacks the team has not handled yet, oldest first."""
+    """List the booking requests and callbacks the team has not handled yet, oldest first.
+
+    Without names, numbers or concerns, which only the team area shows. A request
+    without a stored call (from the website, or entered by hand) appears here but
+    not in call_statistics, which counts calls.
+    """
     booking_requests = rows(
         """
         SELECT id,

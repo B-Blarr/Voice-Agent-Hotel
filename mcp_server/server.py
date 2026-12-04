@@ -96,13 +96,11 @@ class RoomOffer(BaseModel):
 
 
 def rows(query: LiteralString, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
-    """Run a query and turn a closed database connection into an error the model can explain."""
+    """Run a query and turn a database problem into an error the model can explain."""
     try:
         return fetch_all(query, params)
     except DatabaseUnavailable as error:
-        raise ToolError(
-            "The hotel database cannot be reached. Is the SSH tunnel to the server open?"
-        ) from error
+        raise ToolError(str(error)) from error
 
 
 @server.tool(annotations=READ_ONLY)

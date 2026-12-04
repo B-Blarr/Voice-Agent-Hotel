@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/react';
 import { useEffect, useState } from 'react';
 import type { Callback, CallbackStatus } from '../types';
 import { getCookie } from '../utils/cookies';
@@ -48,6 +49,11 @@ export function CallbackList({ onSessionExpired }: CallbackListProps) {
           return;
         }
         setCallbacks(data);
+      } catch (reason) {
+        if (!ignore) {
+          Sentry.captureException(reason);
+          setError('Die Rückrufe konnten nicht geladen werden.');
+        }
       } finally {
         if (!ignore) {
           setIsLoading(false);
@@ -95,6 +101,9 @@ export function CallbackList({ onSessionExpired }: CallbackListProps) {
       const name = callbacks.find((callback) => callback.id === id)?.name;
       setNotice(`Rückruf an ${name} ${STATUS_NOTICES[status]}.`);
       setCallbacks((current) => current.filter((callback) => callback.id !== id));
+    } catch (reason) {
+      Sentry.captureException(reason);
+      setError('Der Status konnte nicht geändert werden.');
     } finally {
       setPendingId(null);
     }

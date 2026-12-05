@@ -317,6 +317,7 @@ Every push to `main` and every pull request runs
 | `06_team_role.sql` | `hotel_team` may read requests, callbacks and calls and change only the status of a booking request or a callback |
 | `07_team_database.sql` | Each role connects only to the database it needs, and Django owns only its own database `team` |
 | `08_mcp_role.sql` | `hotel_mcp` may read numbers, dates and statuses but no names, phone numbers, wishes or call titles, `SELECT *` fails, and nothing can be changed |
+| `09_web_role.sql` | `hotel_web` may read rooms and prices and record requests, which arrive as open, but may not read a request, set a status or change anything |
 
 After a merge, two more jobs roll out the React app and the API
 ([docs/SETUP.md](docs/SETUP.md#8-continuous-deployment)). The agent itself is

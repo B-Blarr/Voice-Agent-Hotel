@@ -61,8 +61,9 @@ and the availability function for stage 2, `sql/007_calls.sql` to
 `sql/009_retention.sql` the call table, the outcome view and the retention
 function for stage 4. `sql/010_team_role.sql` and `sql/011_team_database.sql`
 add the role and the database for the team area of stage 5,
-`sql/012_mcp_role.sql` the read-only role of the MCP server (step 9). The
-passwords are set interactively with `\password`.
+`sql/012_mcp_role.sql` the read-only role of the MCP server (step 9) and
+`sql/013_web_role.sql` the role of the hotel website. The passwords are set
+interactively with `\password`.
 
 ### 3. n8n
 
@@ -457,7 +458,8 @@ Voice-Agent-Hotel/
 │   ├── 009_retention.sql           # alte_daten_loeschen(): requests after 30 days, calls after 90
 │   ├── 010_team_role.sql           # Stage 5: role hotel_team, reads requests and calls, changes only the status
 │   ├── 011_team_database.sql       # Stage 5: Django's own database team, each role connects only to its database
-│   └── 012_mcp_role.sql            # Stage 7: role hotel_mcp, reads selected columns, no personal data
+│   ├── 012_mcp_role.sql            # Stage 7: role hotel_mcp, reads selected columns, no personal data
+│   └── 013_web_role.sql            # Stage 6: role hotel_web, reads rooms and prices, records requests it cannot read
 ├── tests/
 │   ├── 01_availability.sql         # verfuegbarkeit() against the demo stays
 │   ├── 02_double_booking.sql       # Overlapping stays are refused
@@ -466,7 +468,8 @@ Voice-Agent-Hotel/
 │   ├── 05_retention.sql            # alte_daten_loeschen() keeps everything younger
 │   ├── 06_team_role.sql            # What hotel_team may and may not do
 │   ├── 07_team_database.sql        # Each role connects only to the database it needs
-│   └── 08_mcp_role.sql             # What hotel_mcp may read and that it sees no personal data
+│   ├── 08_mcp_role.sql             # What hotel_mcp may read and that it sees no personal data
+│   └── 09_web_role.sql             # What hotel_web may do and that it cannot read a request
 └── web/                            # Team area: React app with TypeScript, Vite and Tailwind CSS
     └── src/
         ├── components/             # Pages, lists and cards, with tests next to them

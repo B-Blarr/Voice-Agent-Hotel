@@ -63,6 +63,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "auth_app",
     "team_app",
+    "website_app",
 ]
 
 MIDDLEWARE = [
@@ -98,11 +99,13 @@ WSGI_APPLICATION = "core.wsgi.application"
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-# Two databases on the same PostgreSQL server:
+# Two databases on the same PostgreSQL server, reached through three connections:
 # "default" holds Django's own tables (users, sessions) and belongs to Django.
-# "hotel" is the hotel database from sql/. Django only reads it and may set a
-# status, as the role hotel_team. Its tables are created by the SQL migrations,
-# never by Django (see core/routers.py and managed = False in the models).
+# "hotel" is the hotel database from sql/. The team area only reads it and may
+# set a status, as the role hotel_team. "website" is the same hotel database for
+# the public website, as the role hotel_web, which may read rooms and prices and
+# insert requests. The hotel tables are created by the SQL migrations, never by
+# Django (see core/routers.py and managed = False in the models).
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
@@ -120,6 +123,14 @@ DATABASES = {
         "USER": os.getenv("HOTEL_DB_USER", "hotel_team"),
         "PASSWORD": env_required("HOTEL_DB_PASSWORD"),
     },
+    "website": {
+        "ENGINE": "django.db.backends.postgresql",
+        "HOST": os.getenv("DB_HOST", "localhost"),
+        "PORT": os.getenv("DB_PORT", "5432"),
+        "NAME": os.getenv("HOTEL_DB_NAME", "hotel"),
+        "USER": os.getenv("WEB_DB_USER", "hotel_web"),
+        "PASSWORD": env_required("WEB_DB_PASSWORD"),
+    },
 }
 
 DATABASE_ROUTERS = ["core.routers.HotelRouter"]
@@ -133,9 +144,12 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
     ],
-    # At most ten login attempts per minute and address.
+    # Per address: ten login attempts a minute. The public website may look up
+    # rooms 30 times a minute and send five requests an hour.
     "DEFAULT_THROTTLE_RATES": {
         "login": "10/minute",
+        "website_read": "30/minute",
+        "website_request": "5/hour",
     },
     # Behind Nginx the visitor's address comes from X-Forwarded-For, so set 1 there.
     "NUM_PROXIES": int(os.getenv("NUM_PROXIES", "0")),

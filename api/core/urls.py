@@ -1,4 +1,4 @@
-"""URLs of the team area API.
+"""URLs of the API: the team area and, under api/public/, the hotel website.
 
 The admin and the login pages of the browsable API only exist while
 developing. On the server the team logs in through the React app, and users
@@ -11,6 +11,7 @@ from django.urls import include, path
 
 urlpatterns = [
     path("api/auth/", include("auth_app.api.urls")),
+    path("api/public/", include("website_app.api.urls")),
     path("api/", include("team_app.api.urls")),
 ]
 

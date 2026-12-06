@@ -166,9 +166,11 @@ the oldest at the top, and marks each one as soon as it is handled.
 Router and Tailwind CSS. The team area lives under `/team`, the public hotel
 website will follow under `/`. `api/` is a Django REST Framework API with two
 databases: Django's own users and sessions in `team`, the hotel data in
-`hotel`, reached as the role `hotel_team`. The models map English names to the
-German columns and never create or change a table, because the schema belongs
-to the SQL migrations in `sql/`.
+`hotel`. The team area reaches `hotel` as the role `hotel_team`, the public
+endpoints of the website under `/api/public/` as `hotel_web`, each through its
+own connection. The models map English names to the German columns and never
+create or change a table, because the schema belongs to the SQL migrations in
+`sql/`.
 
 ---
 
@@ -247,7 +249,9 @@ other.
   without login. The workflows use `hotel_app`, which may read rooms, add and
   read requests and calls and run two functions, but never `UPDATE` or
   `DELETE`. The API uses `hotel_team`, which may read requests and calls and
-  change only the column `status`. The MCP server uses `hotel_mcp`, which may
+  change only the column `status`. Its public endpoints for the website use
+  `hotel_web`, which may read rooms and prices and add requests, but never
+  read one, so even a taken-over website API reveals no guest. The MCP server uses `hotel_mcp`, which may
   read selected columns and change nothing. Each role connects only to the
   database it needs. A stolen webhook key allows checking availability and adding
   requests; it can neither read stored requests nor change anything.
@@ -297,7 +301,9 @@ Every push to `main` and every pull request runs
 - **API:** runs the pytest suite against the same database through the real
   `hotel_team` role: nothing is visible without login, only the status can
   change, login and every change need a CSRF token, and repeated failed logins
-  are blocked for the rest of the minute
+  are blocked for the rest of the minute. The public website endpoints run as
+  `hotel_web`: a request arrives as open, a booked-out room is refused with
+  `409`, the honeypot stores nothing and the sixth request in an hour is blocked
 - **MCP:** calls every tool through a real MCP client against the same
   database as `hotel_mcp`, and checks that no answer contains a name, a phone
   number or a wish

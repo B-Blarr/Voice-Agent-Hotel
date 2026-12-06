@@ -93,6 +93,7 @@ jobs:
       DB_PORT: 5432
       TEAM_DB_PASSWORD: ci
       HOTEL_DB_PASSWORD: ci
+      WEB_DB_PASSWORD: ci
       TEST_DB_SUPERUSER_PASSWORD: ci
 
     steps:

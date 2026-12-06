@@ -151,17 +151,22 @@ npm install
 npm run dev                       # team area on http://localhost:5173/team
 ```
 
+In PowerShell, `<` does not work, so pipe the sample data instead:
+`Get-Content dev/sample_requests.sql | docker compose -f dev/compose.yaml exec -T postgres psql -U n8n -d hotel`.
+
 Vite passes `/api/` on to Django, so the browser talks to one address as it
-will in production. The tests run with `python -m pytest` in `api/` and
+will in production. A migration added later does not run on an existing local
+database by itself: `docker compose -f dev/compose.yaml down -v` resets it, and
+the next start applies every migration again. The tests run with `python -m pytest` in `api/` and
 `npm test` in `web/`.
 
 ### 7. Team area on the server
 
 The API is a third service in `server/compose.yaml` and is built from a clone
-of this repository in `/opt/voice-agent/repo`. Run `sql/010` and `sql/011` as
-in step 2, they ask for the passwords of `hotel_team` and `team_django`. Then
-add the three values for the team area and its profile to `.env` without
-printing them:
+of this repository in `/opt/voice-agent/repo`. Run `sql/010`, `sql/011` and
+`sql/013` as in step 2, they ask for the passwords of `hotel_team`,
+`team_django` and `hotel_web`. Then add the four values for the API and its
+profile to `.env` without printing them:
 
 ```bash
 cd /opt/voice-agent
@@ -170,6 +175,7 @@ cp repo/server/compose.yaml compose.yaml
 ( umask 077; { echo "TEAM_SECRET_KEY=$(openssl rand -hex 32)"; \
   echo "TEAM_DB_PASSWORD=<password of team_django>"; \
   echo "HOTEL_DB_PASSWORD=<password of hotel_team>"; \
+  echo "WEB_DB_PASSWORD=<password of hotel_web>"; \
   echo "COMPOSE_PROFILES=team"; } >> .env )
 sudo docker compose up -d --build team-api
 sudo docker compose exec team-api python manage.py migrate

@@ -20,3 +20,7 @@ DATABASES["website"]["PASSWORD"] = DATABASES["hotel"]["PASSWORD"]
 # The tests count throttled requests in memory, not in the file cache that a
 # local development server reads as well.
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+
+# The tests never reach n8n; test_public_api.py replaces the call where it checks it.
+WEBSITE_NOTIFY_URL = ""
+WEBSITE_NOTIFY_KEY = ""

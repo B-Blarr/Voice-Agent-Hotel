@@ -303,7 +303,9 @@ Every push to `main` and every pull request runs
   change, login and every change need a CSRF token, and repeated failed logins
   are blocked for the rest of the minute. The public website endpoints run as
   `hotel_web`: a request arrives as open, a booked-out room is refused with
-  `409`, the honeypot stores nothing and the sixth request in an hour is blocked
+  `409`, the honeypot stores nothing and the sixth request in an hour is blocked.
+  A stored request is reported to n8n, and one that n8n does not take is kept
+  all the same, with an error in the log that holds no guest data
 - **MCP:** calls every tool through a real MCP client against the same
   database as `hotel_mcp`, and checks that no answer contains a name, a phone
   number or a wish

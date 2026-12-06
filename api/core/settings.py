@@ -172,6 +172,11 @@ if not DEBUG:
         "rest_framework.renderers.JSONRenderer",
     ]
 
+# A new request from the website is posted to this n8n webhook, which emails the
+# team (website_app/notify.py). Without a URL, locally and in CI, nothing is sent.
+WEBSITE_NOTIFY_URL = os.getenv("WEBSITE_NOTIFY_URL", "")
+WEBSITE_NOTIFY_KEY = env_required("WEBSITE_NOTIFY_KEY") if WEBSITE_NOTIFY_URL else ""
+
 # Nginx ends HTTPS and tells Django in X-Forwarded-Proto how the browser came in.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 # Nginx also redirects to HTTPS and sends HSTS for every site on the server, so

@@ -13,6 +13,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from website_app.models import RoomCategory
+from website_app.notify import notify_team
 from website_app.queries import availability, insert_booking_request
 
 from .serializers import BookingRequestSerializer, RoomCategorySerializer, StaySerializer
@@ -73,7 +74,7 @@ class AvailabilityView(PublicView):
 
 
 class BookingRequestView(PublicView):
-    """Records a request from the form after checking the room is still free."""
+    """Records a request from the form after checking the room is still free, then tells the team."""
 
     throttle_scope = "website_request"
 
@@ -100,4 +101,5 @@ class BookingRequestView(PublicView):
             )
 
         insert_booking_request(data)
+        notify_team(data)
         return Response(status=status.HTTP_201_CREATED)

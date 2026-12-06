@@ -69,16 +69,19 @@ interactively with `\password`.
 
 Open the editor through the tunnel
 (`ssh -N -L 15678:127.0.0.1:5678 <server>`, then `http://localhost:15678`),
-create the owner account and four credentials:
+create the owner account and five credentials:
 
 - **Postgres:** host `postgres`, database `hotel`, user `hotel_app`, SSL disabled
 - **Header Auth:** name `X-Elmblick-Key`, value from `openssl rand -hex 32`
+- **Header Auth** for the website: also named `X-Elmblick-Key`, with its own
+  value, the one Django sends (step 7)
 - **SMTP:** for Gmail host `smtp.gmail.com`, port `465`, SSL on, and an app
   password instead of the account password
 - **Crypto:** the secret of the ElevenLabs post-call webhook as Hmac Secret
 
-Import the six workflows from `n8n/`, assign the credentials, set the
-sender and the team address in the three Send Email nodes (`nina@example.com`,
+Import the seven workflows from `n8n/`, assign the credentials (the website
+workflow gets the second Header Auth), set the sender and the team address in
+the four Send Email nodes (`nina@example.com`,
 `team@example.com` in the exports) and publish them. In the settings of the
 call workflow, do not save successful production executions.
 
@@ -165,7 +168,7 @@ the next start applies every migration again. The tests run with `python -m pyte
 The API is a third service in `server/compose.yaml` and is built from a clone
 of this repository in `/opt/voice-agent/repo`. Run `sql/010`, `sql/011` and
 `sql/013` as in step 2, they ask for the passwords of `hotel_team`,
-`team_django` and `hotel_web`. Then add the four values for the API and its
+`team_django` and `hotel_web`. Then add the five values for the API and its
 profile to `.env` without printing them:
 
 ```bash
@@ -176,6 +179,7 @@ cp repo/server/compose.yaml compose.yaml
   echo "TEAM_DB_PASSWORD=<password of team_django>"; \
   echo "HOTEL_DB_PASSWORD=<password of hotel_team>"; \
   echo "WEB_DB_PASSWORD=<password of hotel_web>"; \
+  echo "WEBSITE_NOTIFY_KEY=<value of the website Header Auth>"; \
   echo "COMPOSE_PROFILES=team"; } >> .env )
 sudo docker compose up -d --build team-api
 sudo docker compose exec team-api python manage.py migrate
@@ -446,6 +450,7 @@ Voice-Agent-Hotel/
 │   ├── elmblick_buchungsanfrage.json # Workflow export: Webhook → Code check → If → Insert → Respond → Email
 │   ├── elmblick_rueckrufbitte.json # Workflow export: Webhook → If → Postgres → Respond → Email
 │   ├── elmblick_verfuegbarkeit.json # Workflow export: Webhook → Code check → If → verfuegbarkeit() → Respond
+│   ├── elmblick_website_anfrage.json # Workflow export: request from the website (Django) → Email
 │   └── elmblick_wochenbericht.json # Workflow export: every Monday at 07:40 → last 7 days → Email
 ├── server/
 │   ├── compose.yaml                # n8n, PostgreSQL and the team area API, PostgreSQL also on 127.0.0.1:15432

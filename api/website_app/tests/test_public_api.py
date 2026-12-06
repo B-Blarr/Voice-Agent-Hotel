@@ -1,4 +1,7 @@
+import json
+import threading
 from datetime import timedelta
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 from django.db import connections
@@ -29,6 +32,30 @@ def as_hotel_web():
         )
         # Until the end of the test transaction, PostgreSQL checks the rights of hotel_web.
         cursor.execute("SET LOCAL ROLE hotel_web")
+
+
+@pytest.fixture
+def fake_n8n(settings):
+    """A local HTTP server in place of the n8n webhook. It records what Django posts."""
+    received = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            body = self.rfile.read(int(self.headers["Content-Length"]))
+            received.append({"key": self.headers["X-Elmblick-Key"], "body": json.loads(body)})
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    settings.WEBSITE_NOTIFY_URL = f"http://127.0.0.1:{server.server_port}/webhook/website-anfrage"
+    settings.WEBSITE_NOTIFY_KEY = "pytest-key"
+    yield received
+    server.shutdown()
+    server.server_close()
 
 
 def stored_requests():
@@ -177,3 +204,41 @@ def test_at_most_five_requests_an_hour(as_hotel_web):
     response = client.post("/api/public/booking-requests/", booking_request(), format="json")
     assert response.status_code == 429
     assert len(stored_requests()) == 5
+
+
+def test_new_request_is_reported_to_n8n(as_hotel_web, fake_n8n):
+    response = APIClient().post("/api/public/booking-requests/", booking_request(phone="05352 1234"), format="json")
+    assert response.status_code == 201
+    assert len(fake_n8n) == 1
+    assert fake_n8n[0]["key"] == "pytest-key"
+    assert fake_n8n[0]["body"] == {
+        "kategorie": "doppelzimmer",
+        "anreise": ARRIVAL.isoformat(),
+        "abreise": DEPARTURE.isoformat(),
+        "erwachsene": 2,
+        "kinder": 0,
+        "babys": 0,
+        "betten_getrennt": False,
+        "barrierefrei": False,
+        "wuensche": None,
+        "name": GUEST_NAME,
+        "telefon": "05352 1234",
+        "email": "gast@example.com",
+    }
+
+
+@pytest.mark.parametrize("changes", [{"homepage": "https://spam.example"}, {"category": "suite"}])
+def test_nothing_is_reported_without_a_stored_request(as_hotel_web, fake_n8n, changes):
+    APIClient().post("/api/public/booking-requests/", booking_request(**changes), format="json")
+    assert fake_n8n == []
+
+
+def test_request_is_kept_when_n8n_cannot_be_reached(as_hotel_web, settings, caplog):
+    # Nothing listens on port 9 of this machine, so the connection is refused at once.
+    settings.WEBSITE_NOTIFY_URL = "http://127.0.0.1:9/webhook/website-anfrage"
+    settings.WEBSITE_NOTIFY_KEY = "pytest-key"
+    response = APIClient().post("/api/public/booking-requests/", booking_request(), format="json")
+    assert response.status_code == 201
+    assert len(stored_requests()) == 1
+    assert "Could not notify n8n" in caplog.text
+    assert GUEST_NAME not in caplog.text

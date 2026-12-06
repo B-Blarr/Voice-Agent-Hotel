@@ -1,0 +1,67 @@
+{
+  "name": "Elmblick Website-Anfrage",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "website-anfrage",
+        "authentication": "headerAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "b31c9555-972d-4134-a524-a5d93549b5e2",
+      "name": "Webhook",
+      "webhookId": "445823af-a186-4c1e-8c2f-c5f84d8a6c17"
+    },
+    {
+      "parameters": {
+        "fromEmail": "Hotel Elmblick Website <nina@example.com>",
+        "toEmail": "team@example.com",
+        "subject": "=Neue Buchungsanfrage über die Website: {{ $json.body.name }}",
+        "emailFormat": "text",
+        "text": "=Über die Website ist eine neue Buchungsanfrage eingegangen.\n\nZimmerart: {{ $json.body.kategorie.charAt(0).toUpperCase() + $json.body.kategorie.slice(1) }}\nAnreise: {{ DateTime.fromISO($json.body.anreise).toFormat('dd.MM.yyyy') }}\nAbreise: {{ DateTime.fromISO($json.body.abreise).toFormat('dd.MM.yyyy') }}\nErwachsene: {{ $json.body.erwachsene }}, Kinder: {{ $json.body.kinder }}, Babys: {{ $json.body.babys }}\nGetrennte Betten: {{ $json.body.betten_getrennt ? 'ja' : 'nein' }}\nBarrierefrei: {{ $json.body.barrierefrei ? 'ja' : 'nein' }}\nWünsche: {{ $json.body.wuensche ?? 'keine' }}\n\nName: {{ $json.body.name }}\nTelefon: {{ $json.body.telefon ?? 'keine Angabe' }}\nE-Mail: {{ $json.body.email ?? 'keine Angabe' }}\n\nDie Anfrage ist noch nicht bestätigt. Bitte prüfen und den Gast zur Bestätigung kontaktieren.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "dfe77770-e4ff-4287-8511-2034e6507f2a",
+      "name": "Send an Email",
+      "webhookId": "a3e23121-8574-4c6d-9c78-5738ba072036",
+      "credentials": {
+        "smtp": {
+          "id": "g14pWQza1ZgCY6l9",
+          "name": "Gmail Elmblick"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Send an Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "tags": []
+}

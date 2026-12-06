@@ -78,6 +78,9 @@ services:
       TEAM_DB_PASSWORD: ${TEAM_DB_PASSWORD:-}
       HOTEL_DB_PASSWORD: ${HOTEL_DB_PASSWORD:-}
       WEB_DB_PASSWORD: ${WEB_DB_PASSWORD:-}
+      # New requests from the website go to n8n inside the Docker network, n8n emails the team.
+      WEBSITE_NOTIFY_URL: http://n8n:5678/webhook/website-anfrage
+      WEBSITE_NOTIFY_KEY: ${WEBSITE_NOTIFY_KEY:-}
       # Optional: without it the API simply sends no errors to Sentry.
       SENTRY_DSN: ${TEAM_SENTRY_DSN:-}
       TZ: Europe/Berlin

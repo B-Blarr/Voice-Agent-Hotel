@@ -75,3 +75,10 @@ export function formatLongDate(isoDate: string): string {
     year: 'numeric',
   });
 }
+
+/** Writes a stay as a short range of dates, like 24.12. bis 26.12.2026, with both years only across a new year. */
+export function formatDateRange(arrival: string, departure: string): string {
+  const start = formatDate(arrival);
+  const sameYear = arrival.slice(0, 4) === departure.slice(0, 4);
+  return `${sameYear ? start.slice(0, 6) : start} bis ${formatDate(departure)}`;
+}

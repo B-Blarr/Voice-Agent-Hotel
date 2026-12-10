@@ -6,6 +6,7 @@ import { buttonClasses } from './buttonClasses';
 import { Container } from './Container';
 import { focusSearch } from './focusSearch';
 import { PageIntro } from './PageIntro';
+import { RequestForm, RequestSent } from './RequestPanel';
 import { ROOMS, type RoomContent } from './rooms';
 import { SearchForm } from './SearchForm';
 import { checkStay, describeGuestsFor, describeStay, stayFromParams, type Stay } from './stay';
@@ -25,6 +26,28 @@ type Answer = {
   notice?: string;
 };
 
+/** Which room has its request form open or has been requested, for the search it belongs to. */
+type RequestStep = {
+  key: string;
+  code: string;
+  sent: boolean;
+};
+
+/** Whether a room shows nothing below it, its request form or the confirmation. */
+type RequestState = 'none' | 'open' | 'sent';
+
+/** What a room needs to know about the search and what it reports back. */
+type RoomProps = {
+  room: RoomContent;
+  category?: RoomCategory;
+  result?: Availability;
+  stay: Stay | null;
+  request: RequestState;
+  onOpen: () => void;
+  onSent: () => void;
+  onTaken: () => void;
+};
+
 function selectSearch(event: MouseEvent<HTMLAnchorElement>) {
   event.preventDefault();
   focusSearch();
@@ -41,17 +64,7 @@ function priceNote(category: RoomCategory): string {
 }
 
 /** The price line of one room: "from" prices before a search, the total or the reason after it. */
-function Offer({
-  room,
-  category,
-  result,
-  stay,
-}: {
-  room: RoomContent;
-  category?: RoomCategory;
-  result?: Availability;
-  stay: Stay | null;
-}) {
+function Offer({ room, category, result, stay, request, onOpen }: RoomProps) {
   const lineClasses =
     'mt-5 flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-t border-limestone-300 pt-4';
 
@@ -79,13 +92,20 @@ function Offer({
           {formatEuro(result.total_price)}
           <span className={NOTE_CLASSES}>{nights}, Frühstück inklusive</span>
         </span>
-        <button
-          type="button"
-          aria-label={`${room.name} anfragen`}
-          className={buttonClasses('dark')}
-        >
-          Anfragen
-        </button>
+        {request === 'sent' ? (
+          <span className="font-medium text-forest-700">Angefragt</span>
+        ) : (
+          <button
+            type="button"
+            aria-label={`${room.name} anfragen`}
+            aria-expanded={request === 'open'}
+            aria-controls={request === 'open' ? 'request' : undefined}
+            onClick={onOpen}
+            className={buttonClasses('dark')}
+          >
+            Anfragen
+          </button>
+        )}
       </div>
     );
   }
@@ -103,20 +123,12 @@ function Offer({
   );
 }
 
-/** One room category with photo, text and its price line. Every second one has the photo on the right. */
-function RoomArticle({
-  room,
-  index,
-  category,
-  result,
-  stay,
-}: {
-  room: RoomContent;
-  index: number;
-  category?: RoomCategory;
-  result?: Availability;
-  stay: Stay | null;
-}) {
+/**
+ * One room category with photo, text and its price line. Every second one has
+ * the photo on the right. The request form opens below the whole room.
+ */
+function RoomArticle({ index, ...props }: RoomProps & { index: number }) {
+  const { room, result, stay, request, onSent, onTaken } = props;
   const muted = result !== undefined && result.state !== 'available';
   const photoRight = index % 2 === 1;
   return (
@@ -145,8 +157,20 @@ function RoomArticle({
             </li>
           ))}
         </ul>
-        <Offer room={room} category={category} result={result} stay={stay} />
+        <Offer {...props} />
       </div>
+      {request === 'open' && stay && result?.total_price != null && (
+        <RequestForm
+          room={room}
+          stay={stay}
+          totalPrice={result.total_price}
+          onSent={onSent}
+          onTaken={onTaken}
+        />
+      )}
+      {request === 'sent' && stay && result?.total_price != null && (
+        <RequestSent room={room} stay={stay} totalPrice={result.total_price} />
+      )}
     </article>
   );
 }
@@ -200,7 +224,10 @@ export function RoomsPage() {
   const problem = stay ? checkStay(stay) : '';
   const categories = useRoomCategories();
   const [answer, setAnswer] = useState<Answer | null>(null);
+  const [step, setStep] = useState<RequestStep | null>(null);
   const resultsTitle = useRef<HTMLHeadingElement>(null);
+  const resultsShownFor = useRef<string | null>(null);
+  const noticeToFocus = useRef(false);
   const showResults = (location.state as { showResults?: boolean } | null)?.showResults === true;
 
   useEffect(() => {
@@ -227,13 +254,47 @@ export function RoomsPage() {
   const results = stay && !problem ? (current?.results ?? null) : null;
   const busy = Boolean(stay && !problem && !current);
   const notice = problem || current?.notice || '';
+  const currentStep = step?.key === location.key ? step : null;
 
   useEffect(() => {
-    if (results && showResults) {
+    if (results && showResults && resultsShownFor.current !== location.key) {
+      resultsShownFor.current = location.key;
       resultsTitle.current?.scrollIntoView({ block: 'start' });
       resultsTitle.current?.focus({ preventScroll: true });
     }
-  }, [results, showResults]);
+  }, [results, showResults, location.key]);
+
+  useEffect(() => {
+    if (notice && noticeToFocus.current) {
+      noticeToFocus.current = false;
+      const element = document.getElementById('search-error');
+      element?.scrollIntoView({ block: 'center' });
+      element?.focus({ preventScroll: true });
+    }
+  }, [notice]);
+
+  /** Marks a room as booked out after the API said it was taken, and says so in the search bar. */
+  function markTaken(room: RoomContent) {
+    const name = `${room.article[0].toUpperCase()}${room.article.slice(1)} ${room.name}`;
+    noticeToFocus.current = true;
+    setStep(null);
+    setAnswer((previous) =>
+      previous?.results
+        ? {
+            ...previous,
+            results: {
+              ...previous.results,
+              [room.code]: {
+                ...previous.results[room.code],
+                state: 'booked_out',
+                total_price: null,
+              },
+            },
+            notice: `${name} ist im gewählten Zeitraum leider nicht mehr frei. Bitte prüfen Sie die anderen Zimmer oder andere Daten.`,
+          }
+        : previous,
+    );
+  }
 
   const rooms = results
     ? [...ROOMS].sort(
@@ -288,6 +349,12 @@ export function RoomsPage() {
               category={categories?.[room.code]}
               result={results?.[room.code]}
               stay={results ? stay : null}
+              request={
+                currentStep?.code !== room.code ? 'none' : currentStep.sent ? 'sent' : 'open'
+              }
+              onOpen={() => setStep({ key: location.key, code: room.code, sent: false })}
+              onSent={() => setStep({ key: location.key, code: room.code, sent: true })}
+              onTaken={() => markTaken(room)}
             />
           ))}
         </div>

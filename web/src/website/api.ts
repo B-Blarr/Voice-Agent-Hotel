@@ -32,26 +32,69 @@ export type Availability = {
 };
 
 /** A failed call to the public API. The message can be shown to the guest as it is. */
-export class PublicApiError extends Error {}
+export class PublicApiError extends Error {
+  /** The form field the API rejected, if it named one. */
+  field?: string;
+
+  constructor(message: string, field?: string) {
+    super(message);
+    this.field = field;
+  }
+}
+
+/** The room was free when the guest searched, but someone else took it before the request arrived. */
+export class RoomTakenError extends PublicApiError {}
 
 const UNREACHABLE =
   'Die Verbindung zum Hotel hat gerade nicht geklappt. Bitte versuchen Sie es in einem Moment noch einmal.';
-const THROTTLED =
+const SEARCH_THROTTLED =
   'Sie haben in kurzer Zeit sehr oft gesucht. Bitte warten Sie eine Minute und versuchen Sie es dann noch einmal.';
+const REQUEST_THROTTLED =
+  'In der letzten Stunde kamen von Ihrem Anschluss schon mehrere Anfragen. Bitte versuchen Sie es später noch einmal.';
 
-/** Picks the message for a failed answer: the throttle, the first message of a 400 or a general one. */
-export async function messageFor(response: Response): Promise<string> {
+/**
+ * Turns a failed answer into an error for the guest: the throttle, the first
+ * message of a 400 with the field it belongs to, or a general one.
+ */
+async function errorFor(response: Response, throttled: string): Promise<PublicApiError> {
   if (response.status === 429) {
-    return THROTTLED;
+    return new PublicApiError(throttled);
   }
   if (response.status === 400) {
     const body: unknown = await response.json().catch(() => null);
-    const first = body && typeof body === 'object' ? Object.values(body).flat()[0] : null;
-    if (typeof first === 'string') {
-      return first;
+    const [field, messages] =
+      body && typeof body === 'object' ? (Object.entries(body)[0] ?? []) : [];
+    const message: unknown = Array.isArray(messages) ? messages[0] : messages;
+    if (typeof message === 'string') {
+      return new PublicApiError(message, field === 'non_field_errors' ? undefined : field);
     }
   }
-  return UNREACHABLE;
+  return new PublicApiError(UNREACHABLE);
+}
+
+/** Sends a request and turns a failed connection into an error for the guest. */
+async function send(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (error) {
+    if (init.signal?.aborted) {
+      throw error;
+    }
+    throw new PublicApiError(UNREACHABLE);
+  }
+}
+
+/** The stay in the field names of the API. */
+function stayFields(stay: Stay) {
+  return {
+    arrival: stay.arrival,
+    departure: stay.departure,
+    adults: stay.adults,
+    children: stay.children,
+    babies: stay.babies,
+    separate_beds: stay.separateBeds,
+    accessible: stay.accessible,
+  };
 }
 
 /**
@@ -60,26 +103,45 @@ export async function messageFor(response: Response): Promise<string> {
  * @throws PublicApiError with a message for the guest
  */
 export async function fetchAvailability(stay: Stay, signal?: AbortSignal): Promise<Availability[]> {
-  const params = new URLSearchParams({
-    arrival: stay.arrival,
-    departure: stay.departure,
-    adults: String(stay.adults),
-    children: String(stay.children),
-    babies: String(stay.babies),
-    separate_beds: String(stay.separateBeds),
-    accessible: String(stay.accessible),
-  });
-  let response: Response;
-  try {
-    response = await fetch(`/api/public/availability/?${params}`, { signal });
-  } catch (error) {
-    if (signal?.aborted) {
-      throw error;
-    }
-    throw new PublicApiError(UNREACHABLE);
-  }
+  const params = new URLSearchParams(
+    Object.entries(stayFields(stay)).map(([name, value]) => [name, String(value)]),
+  );
+  const response = await send(`/api/public/availability/?${params}`, { signal });
   if (!response.ok) {
-    throw new PublicApiError(await messageFor(response));
+    throw await errorFor(response, SEARCH_THROTTLED);
   }
   return response.json();
+}
+
+/** What the guest enters in the request form. homepage is the hidden field only bots fill in. */
+export type ContactDetails = {
+  name: string;
+  phone: string;
+  email: string;
+  wishes: string;
+  homepage: string;
+};
+
+/**
+ * Sends a request for a room. The API checks again that the room is still free,
+ * stores the request for the team and tells them by email.
+ * @throws RoomTakenError when the room was taken in the meantime
+ * @throws PublicApiError with a message for the guest and, for a 400, the field at fault
+ */
+export async function sendBookingRequest(
+  stay: Stay,
+  category: string,
+  contact: ContactDetails,
+): Promise<void> {
+  const response = await send('/api/public/booking-requests/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ category, ...stayFields(stay), ...contact }),
+  });
+  if (response.status === 409) {
+    throw new RoomTakenError('Die Zimmerart ist nicht mehr frei.');
+  }
+  if (!response.ok) {
+    throw await errorFor(response, REQUEST_THROTTLED);
+  }
 }

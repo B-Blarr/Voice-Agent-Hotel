@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { checkStay, defaultStay, isoDate, stayFromParams, stayToParams } from './stay';
+import {
+  checkStay,
+  defaultStay,
+  describeStay,
+  isoDate,
+  stayFromParams,
+  stayToParams,
+} from './stay';
 
 describe('checkStay', () => {
   it.each([
@@ -36,5 +43,19 @@ describe('stayFromParams', () => {
 
   it('gives no stay without dates', () => {
     expect(stayFromParams(new URLSearchParams('erwachsene=2'))).toBeNull();
+  });
+});
+
+describe('describeStay', () => {
+  it('sums up dates, guests and wishes in short', () => {
+    const stay = {
+      ...defaultStay(),
+      arrival: '2026-12-24',
+      departure: '2026-12-26',
+      children: 1,
+      accessible: true,
+    };
+
+    expect(describeStay(stay)).toBe('24.12. bis 26.12.2026, 2 Erwachsene, 1 Kind, barrierefrei');
   });
 });

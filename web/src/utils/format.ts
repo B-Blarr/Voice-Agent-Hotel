@@ -67,15 +67,6 @@ export function formatEuro(amount: number): string {
   return `${amount.toLocaleString('de-DE', { maximumFractionDigits: 2 })}\u00a0€`;
 }
 
-/** Writes an ISO date with the month as a word, like 24. Dezember 2026. */
-export function formatLongDate(isoDate: string): string {
-  return new Date(`${isoDate}T12:00:00`).toLocaleDateString('de-DE', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
-}
-
 /** Writes a stay as a short range of dates, like 24.12. bis 26.12.2026, with both years only across a new year. */
 export function formatDateRange(arrival: string, departure: string): string {
   const start = formatDate(arrival);

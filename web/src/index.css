@@ -7,11 +7,20 @@
   --color-ink: #1c2420;
   --color-limestone: #e8e1cf;
   --color-limestone-300: #d4c9ae;
+  --color-paper: #f3eee2;
   --color-forest-100: #dde7e1;
   --color-forest-700: #2f5247;
   --color-forest-900: #1d332d;
   --color-ochre: #8a5d12;
   --color-ochre-100: #f2e6cb;
+  --color-ochre-200: #e3c98f;
+
+  --container-page: 90rem;
+
+  --breakpoint-xs: 30rem;
+  --breakpoint-md: 43.75rem;
+  --breakpoint-lg: 56.25rem;
+  --breakpoint-xl: 68.75rem;
 }
 
 body {
@@ -22,6 +31,49 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-forest-700);
+  outline: 2px solid var(--focus, var(--color-forest-700));
   outline-offset: 2px;
+}
+
+[tabindex='-1']:focus {
+  outline: none;
+}
+
+@utility hero-shade {
+  background:
+    linear-gradient(180deg, rgb(15 26 22 / 0.72) 0%, rgb(15 26 22 / 0) 40%),
+    linear-gradient(0deg, rgb(15 26 22 / 0.78) 0%, rgb(15 26 22 / 0.15) 55%);
+}
+
+@utility location-shade {
+  background: rgb(15 26 22 / 0.62);
+
+  @variant md {
+    background: linear-gradient(
+      90deg,
+      rgb(15 26 22 / 0.82) 0%,
+      rgb(15 26 22 / 0.35) 70%,
+      rgb(15 26 22 / 0.1) 100%
+    );
+  }
+}
+
+@utility date-field {
+  &::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.85;
+  }
+
+  &:focus::-webkit-datetime-edit-day-field,
+  &:focus::-webkit-datetime-edit-month-field,
+  &:focus::-webkit-datetime-edit-year-field {
+    background-color: transparent;
+    color: #fff;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
 }

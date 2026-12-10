@@ -3,6 +3,7 @@ import {
   formatCallbackStatus,
   formatCategory,
   formatDate,
+  formatDateRange,
   formatDateTime,
   formatGuests,
   formatStatus,
@@ -61,5 +62,15 @@ describe('formatStatus', () => {
 describe('formatCallbackStatus', () => {
   it('turns a callback status into its label', () => {
     expect(formatCallbackStatus('nicht_erreicht')).toBe('Nicht erreicht');
+  });
+});
+
+describe('formatDateRange', () => {
+  it('writes the year once within a year', () => {
+    expect(formatDateRange('2026-12-24', '2026-12-26')).toBe('24.12. bis 26.12.2026');
+  });
+
+  it('writes both years across a new year', () => {
+    expect(formatDateRange('2026-12-30', '2027-01-02')).toBe('30.12.2026 bis 02.01.2027');
   });
 });

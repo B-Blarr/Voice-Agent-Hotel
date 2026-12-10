@@ -61,3 +61,15 @@ export function formatGuests(adults: number, children: number, babies: number): 
   }
   return parts.join(', ');
 }
+
+/** Writes an amount in euros the German way, like 1.238 € or 99,50 €. */
+export function formatEuro(amount: number): string {
+  return `${amount.toLocaleString('de-DE', { maximumFractionDigits: 2 })}\u00a0€`;
+}
+
+/** Writes a stay as a short range of dates, like 24.12. bis 26.12.2026, with both years only across a new year. */
+export function formatDateRange(arrival: string, departure: string): string {
+  const start = formatDate(arrival);
+  const sameYear = arrival.slice(0, 4) === departure.slice(0, 4);
+  return `${sameYear ? start.slice(0, 6) : start} bis ${formatDate(departure)}`;
+}

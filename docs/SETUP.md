@@ -130,9 +130,9 @@ number to it. In ElevenLabs, import the number from SIP trunk in exactly the
 same format (`+49…`), media encryption disabled, no authentication, and assign
 the agent.
 
-### 6. Team area on your machine
+### 6. Team area and website on your machine
 
-For development the team area needs no server. `dev/compose.yaml` starts a
+For development the team area and the website need no server. `dev/compose.yaml` starts a
 local PostgreSQL that applies every migration from `sql/` on first start, with
 the password `lokal` for every role, and `dev/sample_requests.sql` adds a few
 invented requests and calls.
@@ -151,7 +151,7 @@ python manage.py runserver        # API on 127.0.0.1:8000
 
 cd ../web
 npm install
-npm run dev                       # team area on http://localhost:5173/team
+npm run dev                       # website on http://localhost:5173, team area under /team
 ```
 
 In PowerShell, `<` does not work, so pipe the sample data instead:

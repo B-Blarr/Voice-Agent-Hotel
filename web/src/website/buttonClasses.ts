@@ -1,5 +1,5 @@
 const BASE_CLASSES =
-  'inline-flex min-h-12 items-center justify-center rounded-md px-5.5 leading-[normal] font-medium active:translate-y-px aria-disabled:cursor-progress aria-disabled:opacity-75 motion-safe:transition-colors motion-safe:duration-200';
+  'inline-flex min-h-12 items-center justify-center rounded-md px-5.5 leading-[normal] font-medium active:translate-y-px aria-disabled:cursor-progress aria-disabled:opacity-75 motion-safe:transition-[color,background-color,border-color] motion-safe:duration-200';
 
 const VARIANT_CLASSES = {
   dark: 'bg-forest-700 text-white hover:bg-ochre',

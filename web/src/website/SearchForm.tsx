@@ -5,7 +5,7 @@ import { Container } from './Container';
 import { checkStay, defaultStay, isoDate, nextDay, stayToParams, type Stay } from './stay';
 
 const FIELD_CLASSES =
-  'min-h-12 w-full min-w-0 cursor-pointer rounded-md border border-white/45 bg-white/8 px-3 text-[1.0625rem] leading-[normal] text-white lining-nums tabular-nums [color-scheme:dark] hover:border-white/60 hover:bg-white/14 focus:border-ochre-100 focus:bg-white/16 motion-safe:transition-colors motion-safe:duration-200';
+  'min-h-12 w-full min-w-0 cursor-pointer rounded-md border border-white/45 bg-white/8 px-3 text-[1.0625rem] leading-[normal] text-white lining-nums tabular-nums [color-scheme:dark] hover:border-white/60 hover:bg-white/14 focus:border-ochre-100 focus:bg-white/16 motion-safe:transition-[color,background-color,border-color] motion-safe:duration-200';
 
 /**
  * A label and its field. The label is a span tied to the field by aria-labelledby,
@@ -108,7 +108,7 @@ function Checkbox({
           type="checkbox"
           checked={checked}
           onChange={(event) => onChange(event.target.checked)}
-          className="peer size-5 cursor-pointer appearance-none rounded border-[1.5px] border-white/55 group-hover:border-white group-hover:bg-white/10 checked:border-ochre-100 checked:bg-ochre-100 group-hover:checked:border-ochre-200 group-hover:checked:bg-ochre-200 motion-safe:transition-colors motion-safe:duration-200"
+          className="peer size-5 cursor-pointer appearance-none rounded border-[1.5px] border-white/55 group-hover:border-white group-hover:bg-white/10 checked:border-ochre-100 checked:bg-ochre-100 group-hover:checked:border-ochre-200 group-hover:checked:bg-ochre-200 motion-safe:transition-[color,background-color,border-color] motion-safe:duration-200"
         />
         <svg
           aria-hidden="true"

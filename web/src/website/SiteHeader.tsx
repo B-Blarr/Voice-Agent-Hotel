@@ -43,7 +43,7 @@ export function SiteHeader({ overPhoto }: { overPhoto: boolean }) {
           <a
             href="#kontakt"
             onClick={showContact}
-            className="ml-3 rounded-md bg-ochre-100 px-3 py-2 font-medium text-forest-900 hover:bg-ochre-200 max-[400px]:ml-auto xs:px-4 motion-safe:transition-colors motion-safe:duration-200"
+            className="ml-3 rounded-md bg-ochre-100 px-3 py-2 font-medium text-forest-900 hover:bg-ochre-200 max-[400px]:ml-auto xs:px-4 motion-safe:transition-[color,background-color,border-color] motion-safe:duration-200"
           >
             Kontakt
           </a>

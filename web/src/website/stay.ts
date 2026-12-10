@@ -1,3 +1,5 @@
+import { formatGuests, formatLongDate } from '../utils/format';
+
 /** Dates and guests of a search, as the search form holds them. */
 export type Stay = {
   arrival: string;
@@ -109,4 +111,25 @@ export function stayFromParams(params: URLSearchParams): Stay | null {
     separateBeds: params.get('getrennt') === '1',
     accessible: params.get('barrierefrei') === '1',
   };
+}
+
+/** Repeats a stay in words, like "24. Dezember 2026 bis 26. Dezember 2026, 2 Erwachsene, barrierefrei". */
+export function describeStay(stay: Stay): string {
+  const parts = [formatGuests(stay.adults, stay.children, stay.babies)];
+  if (stay.separateBeds) {
+    parts.push('getrennte Betten');
+  }
+  if (stay.accessible) {
+    parts.push('barrierefrei');
+  }
+  return `${formatLongDate(stay.arrival)} bis ${formatLongDate(stay.departure)}, ${parts.join(', ')}`;
+}
+
+/** Names adults and children for "Nicht für … geeignet", like "1 Erwachsenen und 2 Kinder". */
+export function describeGuestsFor(stay: Stay): string {
+  const parts = [stay.adults === 1 ? '1 Erwachsenen' : `${stay.adults} Erwachsene`];
+  if (stay.children) {
+    parts.push(stay.children === 1 ? '1 Kind' : `${stay.children} Kinder`);
+  }
+  return parts.join(' und ');
 }

@@ -5,7 +5,7 @@ import { Container } from './Container';
 import { checkStay, defaultStay, isoDate, nextDay, stayToParams, type Stay } from './stay';
 
 const FIELD_CLASSES =
-  'min-h-12 w-full min-w-0 cursor-pointer rounded-md border border-white/45 bg-white/8 px-3 text-white lining-nums tabular-nums [color-scheme:dark] hover:border-white/60 hover:bg-white/14 focus:border-ochre-100 focus:bg-white/16 motion-safe:transition-colors motion-safe:duration-200';
+  'min-h-12 w-full min-w-0 cursor-pointer rounded-md border border-white/45 bg-white/8 px-3 text-[1.0625rem] leading-[normal] text-white lining-nums tabular-nums [color-scheme:dark] hover:border-white/60 hover:bg-white/14 focus:border-ochre-100 focus:bg-white/16 motion-safe:transition-colors motion-safe:duration-200';
 
 /**
  * A label and its field. The label is a span tied to the field by aria-labelledby,
@@ -132,11 +132,19 @@ function Checkbox({
   );
 }
 
+type SearchFormProps = {
+  initialStay?: Stay;
+  busy?: boolean;
+  notice?: string;
+};
+
 /**
  * The dark search bar with dates and guests. It checks the stay like the API
  * does and then opens the rooms page with the stay in its address.
+ * @param busy shows that the rooms page is asking the API, and blocks a second search
+ * @param notice a message from the rooms page, for example that the API cannot be reached
  */
-export function SearchForm({ initialStay }: { initialStay?: Stay }) {
+export function SearchForm({ initialStay, busy = false, notice = '' }: SearchFormProps) {
   const navigate = useNavigate();
   const titleId = useId();
   const [stay, setStay] = useState<Stay>(() => initialStay ?? defaultStay());
@@ -160,10 +168,13 @@ export function SearchForm({ initialStay }: { initialStay?: Stay }) {
 
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) {
+      return;
+    }
     const problem = checkStay(stay);
     setError(problem);
     if (!problem) {
-      navigate(`/zimmer?${stayToParams(stay)}`);
+      navigate(`/zimmer?${stayToParams(stay)}`, { state: { showResults: true } });
     }
   }
 
@@ -252,12 +263,16 @@ export function SearchForm({ initialStay }: { initialStay?: Stay }) {
               onChange={(accessible) => update({ accessible })}
             />
           </div>
-          <button type="submit" className={`col-span-full lg:col-span-1 ${buttonClasses('light')}`}>
-            Verfügbarkeit prüfen
+          <button
+            type="submit"
+            aria-disabled={busy || undefined}
+            className={`col-span-full lg:col-span-1 ${buttonClasses('light')}`}
+          >
+            {busy ? 'Wird geprüft …' : 'Verfügbarkeit prüfen'}
           </button>
         </form>
         <p id="search-error" role="alert" tabIndex={-1} className="text-ochre-100 not-empty:pb-5">
-          {error}
+          {error || notice}
         </p>
       </Container>
     </div>

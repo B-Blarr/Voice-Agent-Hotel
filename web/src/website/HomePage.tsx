@@ -8,7 +8,7 @@ import { Container } from './Container';
 import { ROOMS } from './rooms';
 import { SearchForm } from './SearchForm';
 import { SectionTitle } from './SectionTitle';
-import { useRoomPrices } from './useRoomPrices';
+import { useRoomCategories } from './useRoomCategories';
 
 const FACTS = [
   [
@@ -102,7 +102,7 @@ function Welcome() {
 
 /** The three room categories as photos, each leading to the rooms page. Prices come from the API. */
 function RoomsTeaser() {
-  const prices = useRoomPrices();
+  const categories = useRoomCategories();
   return (
     <section aria-labelledby="rooms-title" className="pb-18 lg:pb-26">
       <Container>
@@ -127,8 +127,8 @@ function RoomsTeaser() {
                 {room.name}
               </h3>
               <span className="block min-h-[1.55em] font-medium text-forest-700 lining-nums tabular-nums">
-                {prices?.[room.code] !== undefined &&
-                  `ab ${formatEuro(prices[room.code])} pro Nacht`}
+                {categories?.[room.code] &&
+                  `ab ${formatEuro(categories[room.code].price_from)} pro Nacht`}
               </span>
             </Link>
           ))}

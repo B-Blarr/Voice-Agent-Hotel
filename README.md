@@ -12,15 +12,18 @@ The conversation runs on ElevenLabs Agents. When Nina needs data, she calls
 webhooks on my own server, where n8n checks the request and reads from and
 writes to PostgreSQL. Every call is stored and rated after it ends. The hotel
 team works through the requests in a team area: a React app with a Django REST
-API that may change nothing but the status of a request. An MCP server lets
-Claude answer questions about Nina's calls, without ever seeing a name.
+API that may change nothing but the status of a request. Guests who would
+rather type find the same rooms and prices on the hotel website, which checks
+free rooms against the same database and sends its requests to the same team.
+An MCP server lets Claude answer questions about Nina's calls, without ever
+seeing a name.
 
 > **Status:** Nina is live under a German local number (05352, Schöningen;
 > number on request). She checks free rooms, records booking requests and takes
 > callback requests. Every call is stored for evaluation, and requests with
 > names and phone numbers are deleted from the database after 30 days. The team
 > area for the hotel staff is live at `elmblick.benjaminblarr.de/team`, behind
-> a login.
+> a login, and the hotel website at `elmblick.benjaminblarr.de`.
 
 ---
 
@@ -45,6 +48,10 @@ Claude answer questions about Nina's calls, without ever seeing a name.
 - **A team area that can only change a status.** React with TypeScript and a
   Django REST API with session login and CSRF, connected through a role that
   may update one column ([Team area](#team-area)).
+- **A public website that cannot read a single request.** Guests check free
+  rooms and send requests through an API whose database role may add a
+  request but never read one, behind a rate limit and a honeypot
+  ([Hotel website](#hotel-website)).
 - **An MCP server that cannot leak names.** Claude reads Nina's calls and the
   open requests through four read-only tools. The database role behind them
   may read numbers, dates and statuses column by column, but no personal data
@@ -62,8 +69,8 @@ Claude answer questions about Nina's calls, without ever seeing a name.
 | Telnyx                   | German local phone number via SIP trunk                         |
 | n8n 2.43                 | Webhooks, validation, database queries, nightly cleanup, emails |
 | PostgreSQL 16            | Rooms, occupancy, requests, calls and Django's users            |
-| Django REST Framework    | Team area API with session login and CSRF, run by Gunicorn      |
-| React + TypeScript       | Team area, built with Vite, React Router and Tailwind CSS       |
+| Django REST Framework    | Team area API with session login and CSRF, public website API, run by Gunicorn |
+| React + TypeScript       | Team area and hotel website, built with Vite, React Router and Tailwind CSS |
 | Docker Compose, Nginx    | Containers and reverse proxy on a Hostinger VPS, TLS from Let's Encrypt |
 | Sentry (EU)              | Error reports from the API and the React app                    |
 | MCP Python SDK           | Read-only MCP server for Claude Desktop and Claude Code         |
@@ -164,13 +171,46 @@ the oldest at the top, and marks each one as soon as it is handled.
 
 **How it is built.** `web/` is one React app with TypeScript, Vite, React
 Router and Tailwind CSS. The team area lives under `/team`, the public hotel
-website will follow under `/`. `api/` is a Django REST Framework API with two
+website under `/`. `api/` is a Django REST Framework API with two
 databases: Django's own users and sessions in `team`, the hotel data in
 `hotel`. The team area reaches `hotel` as the role `hotel_team`, the public
 endpoints of the website under `/api/public/` as `hotel_web`, each through its
 own connection. The models map English names to the German columns and never
 create or change a table, because the schema belongs to the SQL migrations in
 `sql/`.
+
+---
+
+## Hotel website
+
+The website is the second way to reach the hotel, next to Nina. Guests see the
+rooms and prices, enter their dates and guests and send a request for a room
+that is free. The team gets it by email and in the team area, like a request
+from a phone call.
+
+- **One source for prices and free rooms.** The website asks the same
+  database function `verfuegbarkeit()` that Nina uses, so the phone and the
+  website never disagree. Prices before a search come from the same table,
+  down to the note that a double room costs less for one person
+- **Every room gets a state.** After a search the free rooms come first, and
+  the others say why they cannot be requested: booked out, or not for the
+  number of guests
+- **The search lives in the address**, like `/zimmer?anreise=…&abreise=…`, so
+  reloading, the back button and a shared link show the same result
+- **The form checks what the API checks.** Dates, phone number and email are
+  checked in the browser with the API's rules and the field at fault is
+  marked. The API checks everything again and refuses a room taken in the
+  meantime with `409`; the website then marks the room as booked out and says so
+- **Protected without a captcha.** A request needs no login and no cookie.
+  The API accepts five requests an hour per address, and a hidden field that
+  only bots fill in leads to a success message that stores nothing
+- **Accessible.** After every change of page or search, the focus moves to the
+  new heading, and error messages are announced. Every page and state passes
+  axe-core without a finding, from 320 px up
+- **No cookies, no tracking.** Fonts and photos are served by the site itself
+- **Fictional, but honest about it.** Under the form and in the footer the site
+  says that Hotel Elmblick is a fictional hotel and that a request does not
+  become a booking
 
 ---
 
@@ -268,7 +308,7 @@ other.
   `hotel_app` but with its owner's rights (`SECURITY DEFINER` with a fixed
   `search_path`), so `hotel_app` still cannot delete a single row on its own.
   ElevenLabs stores no audio and deletes transcripts after 30 days. The team
-  emails stay in the mailbox and are not covered by this.
+  emails stay in the mailbox and are deleted by hand after 30 days.
 - **Team area.** Login with Django's session cookie instead of a token in the
   browser's storage, a CSRF token on every change, at most ten login attempts
   a minute and the same answer for an unknown user and a wrong password. The
@@ -311,7 +351,9 @@ Every push to `main` and every pull request runs
   number or a wish
 - **Web:** ESLint, Prettier, Vitest with Testing Library and the production
   build with the type check. Component tests find buttons by role and label,
-  the way a person or a screen reader does
+  the way a person or a screen reader does. The website tests replace the API
+  with fixed answers and cover the search, every room state, errors of the API
+  and the request form, including a room taken in the meantime
 - **Hygiene:** every JSON file parses, and [gitleaks](https://github.com/gitleaks/gitleaks),
   pinned by its SHA-256, scans the whole history for secrets
 
@@ -393,8 +435,8 @@ the LLM; voice and telephony are the larger part.
    the restaurant as tasks for the team, based on the room number
 4. **Evaluation** (done)
 5. **Team area** (done, live)
-6. **Hotel website:** the public site of Hotel Elmblick in the same React app,
-   with rooms and prices from the same database Nina uses
+6. **Hotel website** (done): the public site of Hotel Elmblick in the same
+   React app, with rooms and prices from the same database Nina uses
 7. **MCP server** (done): read-only tools, so Claude can answer questions
    about Nina's calls and requests
 8. **MCP server on the server:** reachable over HTTPS with a login, so the

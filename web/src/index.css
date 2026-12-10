@@ -39,6 +39,39 @@ body {
   outline: none;
 }
 
+@utility hero-shade {
+  background:
+    linear-gradient(180deg, rgb(15 26 22 / 0.72) 0%, rgb(15 26 22 / 0) 40%),
+    linear-gradient(0deg, rgb(15 26 22 / 0.78) 0%, rgb(15 26 22 / 0.15) 55%);
+}
+
+@utility location-shade {
+  background: rgb(15 26 22 / 0.62);
+
+  @variant md {
+    background: linear-gradient(
+      90deg,
+      rgb(15 26 22 / 0.82) 0%,
+      rgb(15 26 22 / 0.35) 70%,
+      rgb(15 26 22 / 0.1) 100%
+    );
+  }
+}
+
+@utility date-field {
+  &::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.85;
+  }
+
+  &:focus::-webkit-datetime-edit-day-field,
+  &:focus::-webkit-datetime-edit-month-field,
+  &:focus::-webkit-datetime-edit-year-field {
+    background-color: transparent;
+    color: #fff;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;

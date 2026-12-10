@@ -61,3 +61,8 @@ export function formatGuests(adults: number, children: number, babies: number): 
   }
   return parts.join(', ');
 }
+
+/** Writes an amount in euros the German way, like 1.238 € or 99,50 €. */
+export function formatEuro(amount: number): string {
+  return `${amount.toLocaleString('de-DE', { maximumFractionDigits: 2 })}\u00a0€`;
+}

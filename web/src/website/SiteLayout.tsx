@@ -23,7 +23,7 @@ export function SiteLayout() {
 
   return (
     <div className="leading-[1.55]">
-      <SiteHeader />
+      <SiteHeader overPhoto={pathname === '/'} />
       <main>
         <Outlet />
       </main>

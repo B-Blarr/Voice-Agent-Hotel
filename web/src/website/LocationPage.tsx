@@ -3,6 +3,7 @@ import elmImage from '../assets/elm-reitlingstal.webp';
 import fieldPathImage from '../assets/feldweg.webp';
 import { Container } from './Container';
 import { PageIntro } from './PageIntro';
+import { SectionTitle } from './SectionTitle';
 
 /** One way of getting here, with a small heading. */
 function TravelSection({
@@ -92,12 +93,7 @@ export function LocationPage() {
       >
         <Container className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
           <div>
-            <h2
-              id="surroundings-title"
-              className="font-serif text-[length:clamp(1.9rem,4vw,2.6rem)] leading-[1.12] font-semibold text-forest-900"
-            >
-              In der Umgebung
-            </h2>
+            <SectionTitle id="surroundings-title">In der Umgebung</SectionTitle>
             <ul className="mt-6 border-t border-limestone-300">
               {SURROUNDINGS.map(([place, detail]) => (
                 <li key={detail} className="border-b border-limestone-300 py-3.5">

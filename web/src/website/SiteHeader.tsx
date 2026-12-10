@@ -14,10 +14,15 @@ function showContact(event: MouseEvent<HTMLAnchorElement>) {
   footer?.focus({ preventScroll: true });
 }
 
-/** The dark bar at the top of every page. Below 400 pixels the links move to a second row. */
-export function SiteHeader() {
+/**
+ * The bar at the top of every page, dark green or see-through over the photo of the home page.
+ * Below 400 pixels the links move to a second row.
+ */
+export function SiteHeader({ overPhoto }: { overPhoto: boolean }) {
   return (
-    <header className="bg-forest-900 text-white [--focus:var(--color-ochre-100)]">
+    <header
+      className={`text-white [--focus:var(--color-ochre-100)] ${overPhoto ? 'absolute inset-x-0 top-0 z-10' : 'bg-forest-900'}`}
+    >
       <Container className="flex min-h-19 items-center justify-between gap-4 max-[400px]:min-h-0 max-[400px]:flex-wrap max-[400px]:gap-0 max-[400px]:pt-2.5 max-[400px]:pb-1.5">
         <Link
           to="/"

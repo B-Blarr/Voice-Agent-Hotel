@@ -47,4 +47,15 @@ describe('SiteLayout', () => {
 
     expect(screen.getByRole('contentinfo')).toHaveFocus();
   });
+
+  it('answers an unknown address in the look of the website', () => {
+    renderAt('/gibt-es-nicht');
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Seite nicht gefunden' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Zur Startseite' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('contentinfo')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Zum Teambereich' })).not.toBeInTheDocument();
+  });
 });

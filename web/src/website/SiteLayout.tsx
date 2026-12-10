@@ -22,9 +22,9 @@ export function SiteLayout() {
   }, [pathname]);
 
   return (
-    <div className="leading-[1.55]">
+    <div className="flex min-h-dvh flex-col leading-[1.55]">
       <SiteHeader overPhoto={pathname === '/'} />
-      <main>
+      <main className="flex-1">
         <Outlet />
       </main>
       <SiteFooter />

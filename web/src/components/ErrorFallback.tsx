@@ -1,4 +1,4 @@
-/** Shown instead of a blank page when the app crashes. */
+/** Shown instead of a blank page when the app crashes. Worded for guests and team alike. */
 export function ErrorFallback() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center px-4">
@@ -7,7 +7,7 @@ export function ErrorFallback() {
         Etwas ist schiefgelaufen
       </h1>
       <p className="mt-3 text-lg text-ink/75">
-        Der Fehler wurde gemeldet. Lade die Seite neu, um weiterzuarbeiten.
+        Der Fehler wurde gemeldet. Bitte die Seite neu laden.
       </p>
       <button
         type="button"

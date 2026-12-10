@@ -1,14 +1,4 @@
-import type { ReactNode } from 'react';
 import { LegalPage, LegalSection, TextLink } from './LegalPage';
-
-/** Marks a point that is still to be checked before the website goes live. */
-function OpenPoint({ children }: { children: ReactNode }) {
-  return (
-    <mark className="rounded border border-dashed border-forest-700 bg-transparent px-1 text-inherit">
-      {children}
-    </mark>
-  );
-}
 
 /** The privacy policy of the website, of the request form and of Nina's calls. */
 export function PrivacyPage() {
@@ -37,8 +27,7 @@ export function PrivacyPage() {
           Die Website läuft auf einem Server, den ich bei Hostinger miete. Bei jedem Aufruf schreibt
           der Server ein Zugriffsprotokoll mit Ihrer IP-Adresse, Datum und Uhrzeit, der aufgerufenen
           Adresse, der Kennung Ihres Browsers und der Seite, von der Sie gekommen sind. Damit
-          erkenne ich Fehler und Angriffe. Die Protokolle werden nach{' '}
-          <OpenPoint>offen, prüfen wir auf dem Server</OpenPoint> gelöscht.
+          erkenne ich Fehler und Angriffe. Die Protokolle werden nach 14 Tagen gelöscht.
         </p>
         <p>
           Damit niemand die Suche oder das Formular massenhaft aufruft, zählt der Server, wie oft
@@ -104,8 +93,7 @@ export function PrivacyPage() {
         <p>
           Tritt auf der Website oder auf dem Server ein Fehler auf, geht ein Bericht an Sentry. Die
           Daten liegen dort in der EU. Der Bericht beschreibt den Fehler und den Browser, enthält
-          aber keine Formularinhalte und keine Cookies.{' '}
-          <OpenPoint>offen: ob Sentry die IP-Adresse speichert</OpenPoint>
+          aber weder Ihre IP-Adresse noch Formularinhalte oder Cookies.
         </p>
         <p>
           Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO, mein berechtigtes Interesse an einer
@@ -116,9 +104,9 @@ export function PrivacyPage() {
       <LegalSection title="Anbieter außerhalb der EU">
         <p>
           Google, Telnyx, ElevenLabs, Anthropic und Sentry haben ihren Sitz oder ihre
-          Muttergesellschaft in den USA. Soweit Daten dorthin gelangen, stützt sich die Übermittlung
-          auf das EU-US Data Privacy Framework oder auf Standardvertragsklauseln der EU-Kommission.{' '}
-          <OpenPoint>offen: je Anbieter prüfen</OpenPoint>
+          Muttergesellschaft in den USA. Google, Telnyx, ElevenLabs und Sentry sind nach dem EU-US
+          Data Privacy Framework zertifiziert. Für Anthropic stützt sich die Übermittlung auf
+          Standardvertragsklauseln der EU-Kommission.
         </p>
       </LegalSection>
 

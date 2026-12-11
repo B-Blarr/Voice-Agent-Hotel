@@ -266,6 +266,12 @@ On GitHub, under **Settings → Secrets and variables → Actions**:
 | `WEB_DEPLOY_KEY`, `API_DEPLOY_KEY` | The two private keys, complete with the BEGIN and END lines |
 | `VITE_SENTRY_DSN` | DSN of the Sentry project for the React app (optional) |
 
+Under **Variables** on the same page, `VITE_PHONE_NUMBER` holds Nina's number
+as it is written, for example `05352 123456`. The website shows it in the
+footer with a button that calls Nina; without it, the footer says that the
+number follows. It is a variable and not a secret, because it ends up on the
+public website anyway, but it stays out of the repository.
+
 As long as the variable `DEPLOY_MODE` is not `deploy`, both jobs only report
 what they would do (`rsync --dry-run` and `deploy.sh check`). Read that log
 once, then set the variable to `deploy` and re-run the jobs.

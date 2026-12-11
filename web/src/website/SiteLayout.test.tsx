@@ -92,4 +92,25 @@ describe('SiteLayout', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Zimmer und Preise' })).toHaveFocus();
   });
+
+  it('says that the number follows when the build has none', () => {
+    vi.stubEnv('VITE_PHONE_NUMBER', '');
+    renderAt('/lage');
+
+    expect(screen.getByText('Telefonnummer folgt')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Nina anrufen' })).not.toBeInTheDocument();
+    vi.unstubAllEnvs();
+  });
+
+  it('shows the number with a button that calls Nina', () => {
+    vi.stubEnv('VITE_PHONE_NUMBER', '05352 123456');
+    renderAt('/lage');
+
+    expect(screen.getByText('05352 123456')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Nina anrufen' })).toHaveAttribute(
+      'href',
+      'tel:+495352123456',
+    );
+    vi.unstubAllEnvs();
+  });
 });

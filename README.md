@@ -19,11 +19,12 @@ An MCP server lets Claude answer questions about Nina's calls, without ever
 seeing a name.
 
 > **Status:** Nina is live under a German local number (05352, Schöningen),
-> listed with a call button on the hotel website. She checks free rooms, records booking requests and takes
-> callback requests. Every call is stored for evaluation, and requests with
-> names and phone numbers are deleted from the database after 30 days. The team
-> area for the hotel staff is live at `elmblick.benjaminblarr.de/team`, behind
-> a login, and the hotel website at `elmblick.benjaminblarr.de`.
+> listed with a call button on the hotel website. She checks free rooms,
+> records booking requests and takes callback requests. Every call is stored
+> for evaluation, and requests with names and phone numbers are deleted from
+> the database after 30 days. The team area for the hotel staff is live at
+> `elmblick.benjaminblarr.de/team`, behind a login, and the hotel website at
+> `elmblick.benjaminblarr.de`.
 
 ---
 
@@ -142,7 +143,9 @@ translates them.
   reason, so Nina can ask for exactly what is missing
 - Every request is emailed to the team right away, and every call is stored
   through the signed post-call webhook
-- Cost limits: a call ends after eight minutes or 30 seconds of silence, and
+- Cost limits: a call ends after eight minutes or 30 seconds of silence.
+  Because the number is public, Nina takes at most 30 calls a day and two at
+  the same time, a third caller waits in a queue for up to three minutes, and
   ElevenLabs has a monthly spending cap
 
 ---

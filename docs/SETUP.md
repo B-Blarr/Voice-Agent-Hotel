@@ -111,7 +111,8 @@ is kept is the transcript as text, never the audio (see [Security](../README.md#
 
 Limits used in this project: maximum call duration 480 seconds, end the call
 after 30 seconds of silence, and a monthly spending cap in the ElevenLabs
-billing settings.
+billing settings. In the agent's call limits: 30 calls a day, two at the same
+time, bursting off and a queue with a maximum wait of 180 seconds.
 
 Privacy settings in the agent's Advanced tab: audio saving off and data
 retention 30 days. In the Analysis tab, add the three criteria from

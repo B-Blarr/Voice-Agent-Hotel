@@ -301,6 +301,7 @@ jobs:
         env:
           VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          VITE_PHONE_NUMBER: ${{ vars.VITE_PHONE_NUMBER }}
 
       # A source map on the server would hand out the readable source code.
       - name: Check that no source map is left

@@ -1,13 +1,17 @@
 import { Link } from 'react-router';
+import { buttonClasses } from './buttonClasses';
 import { Container } from './Container';
 import { LineLink } from './LineLink';
+import { phoneHref, phoneNumber } from './phone';
 
 /**
  * The contact details at the end of every page: where the hotel is and how to
- * reach Nina. The header's "Kontakt" link moves the focus here. The phone
- * number follows with Nina's call button.
+ * reach Nina. The header's "Kontakt" link moves the focus here. Without a
+ * phone number in the build, it says that the number follows.
  */
 export function SiteFooter() {
+  const phone = phoneNumber();
+
   return (
     <footer
       id="kontakt"
@@ -38,9 +42,20 @@ export function SiteFooter() {
               Am Telefon begrüßt Sie Nina. Sie beantwortet Fragen zum Haus, prüft freie Zimmer und
               nimmt Ihre Anfrage oder einen Rückrufwunsch auf.
             </p>
-            <p className="mt-2 font-serif text-2xl leading-[normal] font-semibold text-ochre-100">
-              Telefonnummer folgt
-            </p>
+            {phone ? (
+              <>
+                <p className="mt-2 font-serif text-2xl leading-[normal] font-semibold text-ochre-100 lining-nums tabular-nums">
+                  {phone}
+                </p>
+                <a href={phoneHref(phone)} className={`mt-4 ${buttonClasses('light')}`}>
+                  Nina anrufen
+                </a>
+              </>
+            ) : (
+              <p className="mt-2 font-serif text-2xl leading-[normal] font-semibold text-ochre-100">
+                Telefonnummer folgt
+              </p>
+            )}
             <p className="mt-2 text-[0.9rem] text-white/70">
               Nina ist eine KI-Rezeptionistin. Das Gespräch wird aufgezeichnet.
             </p>

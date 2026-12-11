@@ -47,8 +47,9 @@ export function SiteFooter() {
           </div>
         </div>
         <div className="mt-14 flex flex-wrap items-baseline justify-between gap-x-8 gap-y-3 border-t border-white/18 pt-5 text-[0.95rem] text-white/70">
-          <p>
-            Hotel Elmblick ist ein fiktives Hotel. Anfragen werden nicht als Buchung bearbeitet.
+          <p className="text-balance md:flex-1">
+            Hotel Elmblick ist ein fiktives Hotel. Anfragen werden nicht als Buchung bearbeitet. Das
+            Bild des Hauses ist KI-generiert.
           </p>
           <nav aria-label="Rechtliches" className="flex gap-6">
             <LineLink to="/impressum" className="text-white after:inset-x-0 after:-bottom-0.5">

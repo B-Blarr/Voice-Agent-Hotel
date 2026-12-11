@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
-import elmImage from '../assets/elm-reitlingstal.webp';
 import fieldPathImage from '../assets/feldweg.webp';
+import hotelImage from '../assets/hotel.webp';
 import forestImage from '../assets/wald.webp';
 import { formatEuro } from '../utils/format';
 import { buttonClasses } from './buttonClasses';
@@ -52,7 +52,10 @@ function Hero() {
   );
 }
 
-/** The welcome text with the photo of the Reitlingstal and the most asked facts about the house. */
+/**
+ * The welcome text with a picture of the house and the most asked facts about it.
+ * The picture is generated, which the footer says on every page.
+ */
 function Welcome() {
   return (
     <section className="py-18 lg:py-26">
@@ -69,17 +72,12 @@ function Welcome() {
             die gleich hinter dem Haus anfangen.
           </p>
         </div>
-        <figure>
-          <img
-            src={elmImage}
-            alt="Wiesen, ein Teich und bewaldete Hänge im Reitlingstal"
-            width={1280}
-            height={720}
-          />
-          <figcaption className="mt-2.5 text-[0.95rem] text-ink/72">
-            Das Reitlingstal im Elm
-          </figcaption>
-        </figure>
+        <img
+          src={hotelImage}
+          alt="Das Hotel: ein Fachwerkhaus mit Erdgeschoss aus hellem Stein am Rand eines Buchenwalds, davor eine Terrasse und der Parkplatz mit zwei Ladesäulen"
+          width={1536}
+          height={864}
+        />
       </Container>
       <Container>
         <ul className="mt-10 border-t border-limestone-300">

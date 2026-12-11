@@ -2,6 +2,7 @@ import type { MouseEvent } from 'react';
 import { Link } from 'react-router';
 import { Container } from './Container';
 import { LineLink } from './LineLink';
+import { useRoomsLink } from './useRoomsLink';
 
 const NAV_LINK_CLASSES =
   'px-2 py-2.5 font-medium text-white after:inset-x-2 after:bottom-1 xs:px-3 xs:after:inset-x-3';
@@ -19,6 +20,8 @@ function showContact(event: MouseEvent<HTMLAnchorElement>) {
  * Below 400 pixels the links move to a second row.
  */
 export function SiteHeader({ overPhoto }: { overPhoto: boolean }) {
+  const showRooms = useRoomsLink();
+
   return (
     <header
       className={`text-white [--focus:var(--color-ochre-100)] ${overPhoto ? 'absolute inset-x-0 top-0 z-10' : 'bg-forest-900'}`}
@@ -34,8 +37,8 @@ export function SiteHeader({ overPhoto }: { overPhoto: boolean }) {
           aria-label="Hauptnavigation"
           className="flex items-center gap-1 max-[400px]:-ml-2 max-[400px]:w-full"
         >
-          <LineLink to="/zimmer" className={NAV_LINK_CLASSES}>
-            Zimmer<span className="max-xs:hidden"> und Preise</span>
+          <LineLink to="/zimmer" onClick={showRooms} className={NAV_LINK_CLASSES}>
+            Zimmer <span className="max-xs:hidden">und Preise</span>
           </LineLink>
           <LineLink to="/lage" className={NAV_LINK_CLASSES}>
             Lage

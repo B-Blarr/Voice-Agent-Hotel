@@ -18,8 +18,8 @@ free rooms against the same database and sends its requests to the same team.
 An MCP server lets Claude answer questions about Nina's calls, without ever
 seeing a name.
 
-> **Status:** Nina is live under a German local number (05352, Schöningen;
-> number on request). She checks free rooms, records booking requests and takes
+> **Status:** Nina is live under a German local number (05352, Schöningen),
+> listed with a call button on the hotel website. She checks free rooms, records booking requests and takes
 > callback requests. Every call is stored for evaluation, and requests with
 > names and phone numbers are deleted from the database after 30 days. The team
 > area for the hotel staff is live at `elmblick.benjaminblarr.de/team`, behind
@@ -207,6 +207,9 @@ from a phone call.
 - **Accessible.** After every change of page or search, the focus moves to the
   new heading, and error messages are announced. Every page and state passes
   axe-core without a finding, from 320 px up
+- **Nina is one tap away.** Every page shows her number with a call button.
+  The number comes from a GitHub variable at build time and never enters the
+  repository
 - **No cookies, no tracking.** Fonts and photos are served by the site itself
 - **Fictional, but honest about it.** Under the form and in the footer the site
   says that Hotel Elmblick is a fictional hotel and that a request does not

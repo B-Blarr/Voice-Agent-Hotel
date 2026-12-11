@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
+import { isoDate } from './stay';
 
 function renderAt(path: string) {
   return render(
@@ -57,5 +58,38 @@ describe('SiteLayout', () => {
     expect(screen.getByRole('link', { name: 'Zur Startseite' })).toHaveAttribute('href', '/');
     expect(screen.getByRole('contentinfo')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Zum Teambereich' })).not.toBeInTheDocument();
+  });
+
+  it('leads to the search bar from the rooms page and keeps the result', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        Promise.resolve(
+          Response.json(
+            url.startsWith('/api/public/availability/')
+              ? [
+                  { code: 'einzelzimmer', state: 'unsuitable', nights: null, total_price: null },
+                  { code: 'doppelzimmer', state: 'available', nights: 2, total_price: 238 },
+                  { code: 'suite', state: 'booked_out', nights: 2, total_price: null },
+                ]
+              : [],
+          ),
+        ),
+      ),
+    );
+    renderAt(`/zimmer?anreise=${isoDate(14)}&abreise=${isoDate(16)}&erwachsene=2`);
+    await screen.findByText('1 von 3 Zimmerarten ist frei.');
+
+    await userEvent.click(screen.getByRole('link', { name: 'Zimmer und Preise' }));
+    expect(screen.getByLabelText('Anreise')).toHaveFocus();
+    expect(screen.getByText('1 von 3 Zimmerarten ist frei.')).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it('opens the rooms page from any other page', async () => {
+    renderAt('/lage');
+    await userEvent.click(screen.getByRole('link', { name: 'Zimmer und Preise' }));
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Zimmer und Preise' })).toHaveFocus();
   });
 });

@@ -254,7 +254,7 @@ export function RequestSent({
           <OverviewRow label="Ausstattung">{features.join(', ')}</OverviewRow>
         )}
         <OverviewRow label="Preis" className="mt-2 border-t border-forest-700/20 pt-3">
-          <span className="font-serif text-[1.45rem] leading-[normal] font-semibold text-forest-900">
+          <span className="font-serif text-[1.85rem] leading-[normal] font-semibold text-forest-900">
             {formatEuro(totalPrice)}
           </span>
           <span className="block text-[0.95rem] text-ink/72">

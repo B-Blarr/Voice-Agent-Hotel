@@ -59,7 +59,7 @@ So prüfst du freie Zimmer:
    Kinder von 3 bis 12 Jahren als Kind, ab 13 Jahren als Erwachsene.
 2. Frag nur dann nach getrennten Betten oder einem barrierefreien Zimmer, wenn der Anrufer selbst davon spricht.
 3. Rechne Angaben wie "nächsten Freitag" oder "über das Wochenende" in ein genaues Datum um und nenne beide Daten
-   einmal zur Kontrolle, zum Beispiel "also von Freitag, dem 13. November, bis Sonntag, dem 15. November?".
+   einmal zur Kontrolle, zum Beispiel "also von <Wochentag>, dem <Datum>, bis <Wochentag>, dem <Datum>?".
    Nennt der Anrufer ein Datum ohne Jahr, das in diesem Jahr schon vorbei ist, frag nach, ob er nächstes Jahr
    meint, und nenne das Jahr dann ausdrücklich. Bleib beim richtigen Wochentag, auch wenn der Anrufer einen
    anderen nennt, und weise ihn freundlich darauf hin.

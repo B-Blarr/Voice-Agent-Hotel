@@ -73,7 +73,8 @@ export function LocationPage() {
           <TravelSection id="by-car" title="Mit dem Auto">
             Aus Richtung Braunschweig oder Hannover über die A2 bis zur Anschlussstelle
             Helmstedt-West, dann auf der B244 nach Schöningen. Aus Richtung Magdeburg oder Berlin
-            bis zur Anschlussstelle Marienborn/Helmstedt. Von der Autobahn sind es rund 15 Minuten.
+            bis zur Anschlussstelle Marienborn/Helmstedt. Von der Autobahn sind es 15 bis 20
+            Minuten.
           </TravelSection>
           <TravelSection id="by-train" title="Mit Bahn und Bus">
             Schöningen hat keinen Bahnhof für Reisende. Der nächste ist Helmstedt, dort halten Züge

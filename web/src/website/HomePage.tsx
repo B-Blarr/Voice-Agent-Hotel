@@ -65,7 +65,7 @@ function Welcome() {
           <p className="mt-5 max-w-[58ch]">
             Bei uns beginnt der Tag mit Frühstück und endet oft mit einem Spaziergang in den Wald.
             Das Elmblick liegt im Naturpark <span className="whitespace-nowrap">Elm-Lappwald</span>,
-            ruhig und trotzdem schnell erreichbar: Von der A2 sind es rund 15 Minuten.
+            ruhig und trotzdem schnell erreichbar: Von der A2 sind es 15 bis 20 Minuten.
           </p>
           <p className="mt-5 max-w-[58ch]">
             Geschäftsreisende schätzen den ruhigen Schlaf, Familien den Platz und Wanderer die Wege,
@@ -155,7 +155,7 @@ function LocationStrip() {
           Ruhig gelegen, schnell erreicht
         </SectionTitle>
         <p className="mt-4 mb-6 max-w-[46ch] text-pretty text-white/90">
-          Von der A2 sind es rund 15 Minuten, der Parkplatz am Haus ist kostenlos. Mit der Bahn
+          Von der A2 sind es 15 bis 20 Minuten, der Parkplatz am Haus ist kostenlos. Mit der Bahn
           kommen Sie bis Helmstedt, von dort fährt der Bus bis Schöningen.
         </p>
         <Link to="/lage" className={buttonClasses('light')}>

@@ -3,11 +3,11 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "Voice Agent Hotel, architecture",
-    "subtitle": "Nina, the AI receptionist of the fictional Hotel Elmblick, and the team area behind her",
+    "subtitle": "Nina, the AI receptionist of the fictional Hotel Elmblick, with team area, hotel website and MCP server",
     "quality_profile": "showcase",
     "viewBox": [
-      1020,
-      950
+      1040,
+      1010
     ],
     "views": [
       {
@@ -23,42 +23,44 @@
       },
       {
         "id": "callback",
-        "label": "A tool call",
+        "label": "Tools and webhooks",
         "focus": [
           "agent",
           "kb",
           "tool",
+          "postcall",
           "nginx",
           "n8n",
           "pg",
           "gmail"
         ],
-        "note": "Nina decides on her own which tool to call. Nginx passes only /webhook/, n8n validates, asks PostgreSQL and emails new requests."
+        "note": "Nina picks a tool. Nginx passes only /webhook/, n8n checks, reads or writes and emails the team. A signed webhook stores each call."
       },
       {
-        "id": "after",
-        "label": "After the call",
+        "id": "web",
+        "label": "Team area and website",
         "focus": [
-          "agent",
-          "postcall",
-          "nginx",
-          "n8n",
-          "pg"
-        ],
-        "note": "After every call ElevenLabs sends a signed webhook. n8n checks the signature and stores ten fields, no number, no transcript."
-      },
-      {
-        "id": "team",
-        "label": "The team area",
-        "focus": [
+          "guest",
           "team",
           "nginx",
           "web",
           "api",
           "pg",
+          "n8n",
+          "gmail",
           "sentry"
         ],
-        "note": "The team logs in through the React app. Nginx passes /api/ to Django, which may change nothing but the status of a request."
+        "note": "One React app. As hotel_team the API may only change a status; as hotel_web it reads rooms and adds requests, but reads none."
+      },
+      {
+        "id": "mcp",
+        "label": "The MCP server",
+        "focus": [
+          "claude",
+          "mcp",
+          "pg"
+        ],
+        "note": "Claude asks about calls, open requests and free rooms through four read-only tools. hotel_mcp never reads a name."
       },
       {
         "id": "public",
@@ -66,14 +68,16 @@
         "focus": [
           "tool",
           "postcall",
+          "guest",
           "team",
           "nginx",
           "n8n",
           "web",
           "api",
-          "admin"
+          "admin",
+          "mcp"
         ],
-        "note": "On n8n. only /webhook/ is public, on elmblick. the React app and /api/. The editor needs an SSH tunnel, the team a login."
+        "note": "Public: /webhook/ on the n8n subdomain, the React app and /api/ on elmblick. The editor and the MCP database access need a tunnel."
       }
     ],
     "output": "architecture.html"
@@ -83,13 +87,13 @@
       "id": "caller",
       "type": "external",
       "label": "Caller",
-      "sublabel": "phone",
+      "sublabel": "phone or call button",
       "pos": [
         40,
         80
       ],
       "size": [
-        150,
+        130,
         72
       ]
     },
@@ -103,7 +107,7 @@
         80
       ],
       "size": [
-        170,
+        160,
         72
       ]
     },
@@ -117,7 +121,7 @@
         230
       ],
       "size": [
-        170,
+        160,
         72
       ]
     },
@@ -125,7 +129,7 @@
       "id": "agent",
       "type": "backend",
       "label": "Nina",
-      "sublabel": "speech, LLM, voice",
+      "sublabel": "speech-to-text, LLM, voice",
       "pos": [
         510,
         80
@@ -141,7 +145,7 @@
       "label": "Prompt + knowledge",
       "sublabel": "rules, prices, house facts",
       "pos": [
-        760,
+        790,
         80
       ],
       "size": [
@@ -170,7 +174,7 @@
       "sublabel": "TLS, two subdomains",
       "pos": [
         510,
-        420
+        440
       ],
       "size": [
         190,
@@ -180,11 +184,11 @@
     {
       "id": "n8n",
       "type": "backend",
-      "label": "n8n 2.43",
-      "sublabel": "Docker, 127.0.0.1:5678",
+      "label": "n8n",
+      "sublabel": "checks, SQL, emails, cleanup",
       "pos": [
         510,
-        570
+        600
       ],
       "size": [
         190,
@@ -195,10 +199,10 @@
       "id": "pg",
       "type": "database",
       "label": "PostgreSQL 16",
-      "sublabel": "databases hotel, team and n8n",
+      "sublabel": "one role per service, no double bookings",
       "pos": [
-        635,
-        720
+        650,
+        750
       ],
       "size": [
         190,
@@ -209,13 +213,13 @@
       "id": "admin",
       "type": "external",
       "label": "Admin",
-      "sublabel": "SSH tunnel",
+      "sublabel": "n8n editor in my browser",
       "pos": [
         250,
-        570
+        600
       ],
       "size": [
-        170,
+        160,
         72
       ]
     },
@@ -226,10 +230,10 @@
       "sublabel": "SMTP, team email",
       "pos": [
         250,
-        720
+        750
       ],
       "size": [
-        170,
+        160,
         72
       ]
     },
@@ -237,9 +241,9 @@
       "id": "postcall",
       "type": "backend",
       "label": "Post-call webhook",
-      "sublabel": "after every call",
+      "sublabel": "call data and rating",
       "pos": [
-        760,
+        790,
         230
       ],
       "size": [
@@ -254,10 +258,10 @@
       "sublabel": "browser, login",
       "pos": [
         250,
-        420
+        490
       ],
       "size": [
-        170,
+        160,
         72
       ]
     },
@@ -265,10 +269,10 @@
       "id": "web",
       "type": "frontend",
       "label": "React app",
-      "sublabel": "team area, static build",
+      "sublabel": "website + team area, static",
       "pos": [
-        760,
-        420
+        790,
+        440
       ],
       "size": [
         190,
@@ -278,11 +282,11 @@
     {
       "id": "api",
       "type": "backend",
-      "label": "Team API",
-      "sublabel": "Django, Gunicorn, Docker",
+      "label": "Django API",
+      "sublabel": "team + website, Gunicorn",
       "pos": [
-        760,
-        570
+        790,
+        600
       ],
       "size": [
         190,
@@ -295,11 +299,53 @@
       "label": "Sentry (EU)",
       "sublabel": "error reports",
       "pos": [
-        760,
-        850
+        790,
+        900
       ],
       "size": [
         190,
+        72
+      ]
+    },
+    {
+      "id": "guest",
+      "type": "external",
+      "label": "Website guest",
+      "sublabel": "browser",
+      "pos": [
+        250,
+        390
+      ],
+      "size": [
+        160,
+        72
+      ]
+    },
+    {
+      "id": "claude",
+      "type": "external",
+      "label": "Claude",
+      "sublabel": "Desktop and Code",
+      "pos": [
+        40,
+        900
+      ],
+      "size": [
+        130,
+        72
+      ]
+    },
+    {
+      "id": "mcp",
+      "type": "backend",
+      "label": "MCP server",
+      "sublabel": "Python SDK, read only",
+      "pos": [
+        250,
+        900
+      ],
+      "size": [
+        160,
         72
       ]
     }
@@ -318,13 +364,22 @@
     },
     {
       "kind": "region",
-      "label": "Hostinger VPS, Ubuntu 24.04",
+      "label": "Hostinger VPS, Docker",
       "wraps": [
         "nginx",
         "n8n",
         "pg",
         "web",
         "api"
+      ],
+      "pad": 20
+    },
+    {
+      "kind": "region",
+      "label": "My computer",
+      "wraps": [
+        "claude",
+        "mcp"
       ],
       "pad": 20
     }
@@ -384,13 +439,14 @@
       "id": "n8n-pg",
       "from": "n8n",
       "to": "pg",
-      "label": "SQL as hotel_app"
+      "label": "workflows as hotel_app",
+      "toSide": "top"
     },
     {
       "id": "admin-n8n",
       "from": "admin",
       "to": "n8n",
-      "label": "editor",
+      "label": "SSH tunnel",
       "variant": "security"
     },
     {
@@ -422,7 +478,7 @@
       "id": "team-nginx",
       "from": "team",
       "to": "nginx",
-      "label": "HTTPS, session",
+      "label": "session",
       "variant": "security",
       "fromSide": "right",
       "toSide": "left"
@@ -431,7 +487,7 @@
       "id": "nginx-web",
       "from": "nginx",
       "to": "web",
-      "label": "files",
+      "label": "static files",
       "fromSide": "right",
       "toSide": "left"
     },
@@ -440,13 +496,14 @@
       "from": "nginx",
       "to": "api",
       "label": "/api/ only",
-      "variant": "emphasis"
+      "variant": "default"
     },
     {
       "id": "api-pg",
       "from": "api",
       "to": "pg",
-      "label": "SQL as hotel_team"
+      "label": "SQL, three roles",
+      "toSide": "top"
     },
     {
       "id": "api-sentry",
@@ -455,39 +512,81 @@
       "label": "errors",
       "variant": "dashed",
       "fromSide": "bottom",
-      "toSide": "top"
+      "toSide": "top",
+      "labelAt": [
+        885,
+        871
+      ]
     },
     {
-      "id": "team-sentry",
-      "from": "team",
-      "to": "sentry",
-      "label": "errors from the browser",
-      "variant": "dashed",
+      "id": "guest-nginx",
+      "from": "guest",
+      "to": "nginx",
+      "label": "HTTPS",
+      "variant": "security",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "claude-mcp",
+      "from": "claude",
+      "to": "mcp",
+      "label": "stdio",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "mcp-pg",
+      "from": "mcp",
+      "to": "pg",
+      "label": "SSH tunnel, hotel_mcp",
+      "variant": "security",
+      "fromSide": "right",
+      "toSide": "bottom"
+    },
+    {
+      "id": "api-n8n",
+      "from": "api",
+      "to": "n8n",
+      "label": "new request",
+      "variant": "default",
       "fromSide": "left",
-      "toSide": "left",
+      "toSide": "right"
+    },
+    {
+      "id": "web-sentry",
+      "from": "web",
+      "to": "sentry",
+      "label": "browser errors",
+      "variant": "dashed",
+      "fromSide": "right",
+      "toSide": "right",
       "via": [
         [
-          215,
-          456
+          1024,
+          476
         ],
         [
-          215,
-          886
+          1024,
+          936
         ]
+      ],
+      "labelAt": [
+        965,
+        871
       ]
     }
   ],
   "cards": [
     {
       "dot": "violet",
-      "title": "What the picture does not show",
+      "title": "Guarantees behind the arrows",
       "items": [
-        "invalid input comes back as ok false with the reason",
-        "every request and every call keeps the ElevenLabs conversation ID",
-        "Nginx passes only /webhook/ to n8n, other paths get 404",
         "PostgreSQL itself refuses double bookings",
-        "the team email goes out after Nina has her answer",
+        "phone and website share one availability function",
+        "Nina's tools get bad input back as ok false with the reason",
         "a tampered or outdated call webhook gets 401",
+        "hotel_mcp may read no name, phone number or wish",
         "a nightly job deletes requests after 30 days, calls after 90",
         "errors reach Sentry without user data, cookies or bodies"
       ]
@@ -496,21 +595,22 @@
       "dot": "amber",
       "title": "Limits",
       "items": [
-        "a call ends after eight minutes at the latest",
-        "30 seconds of silence end the call",
+        "a call ends after eight minutes or 30 seconds of silence",
+        "at most 30 calls a day, two at a time, a third caller waits",
         "monthly spending cap at ElevenLabs",
-        "n8n capped at 1 GB, PostgreSQL 512 MB, team API 256 MB"
+        "five website requests an hour per IP address",
+        "memory caps: n8n 1 GB, PostgreSQL 512 MB, API 256 MB"
       ]
     },
     {
       "dot": "cyan",
       "title": "Status",
       "items": [
-        "live on a German local number via Telnyx",
-        "checks free rooms and prices from PostgreSQL",
-        "records booking and callback requests for the team",
-        "stores every call for evaluation with SQL",
-        "team area live at elmblick.benjaminblarr.de/team"
+        "Nina live on a German local number",
+        "website and team area live at elmblick.benjaminblarr.de",
+        "MCP server runs locally in Claude Desktop and Claude Code",
+        "GitHub Actions tests every pull request, deploys after merge",
+        "next: MCP server on the VPS (roadmap step 8)"
       ]
     }
   ]

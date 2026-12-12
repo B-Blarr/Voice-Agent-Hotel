@@ -76,7 +76,7 @@ sind erfunden. Angaben zu Anfahrt und Umgebung sind echt (geprüft am 15.10.2026
 
 - Mit dem Auto aus Richtung Braunschweig oder Hannover: A2 bis zur Anschlussstelle Helmstedt-West, dann über die
   B244 nach Schöningen. Aus Richtung Magdeburg oder Berlin: A2 bis zur Anschlussstelle Marienborn/Helmstedt.
-  Von der Autobahn sind es etwa 20 Minuten.
+  Von der Autobahn sind es etwa 15 bis 20 Minuten.
 - Mit der Bahn: Schöningen hat keinen Bahnhof mit Personenverkehr. Der nächste Bahnhof ist Helmstedt, dort halten
   Züge aus Braunschweig und Magdeburg. Von Helmstedt fährt der Bus 370 Richtung Schöppenstedt bis Schöningen ZOB,
   etwa stündlich. Mit dem Taxi dauert die Fahrt vom Bahnhof Helmstedt etwa 15 Minuten.

@@ -30,10 +30,15 @@ seeing a name.
 
 ## Architecture
 
+<a href="docs/architecture-light.svg">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/architecture-dark.svg">
-  <img alt="Architecture: a caller reaches Nina on ElevenLabs through a Telnyx SIP trunk, tests run in the browser. Her webhook tools and the signed post-call webhook reach Nginx on a Hostinger VPS, which passes only /webhook/ on to n8n. n8n works on PostgreSQL as the role hotel_app and emails new requests and a weekly report to the team through Gmail. Its editor is reached through an SSH tunnel. The hotel team logs in through the same Nginx, which serves the React app as static files and passes only /api/ on to the Django API. The API works on PostgreSQL as the role hotel_team. The API and the browser report errors to Sentry in the EU." src="docs/architecture-light.svg">
+  <img alt="Architecture: a caller reaches Nina on ElevenLabs through a Telnyx SIP trunk, by phone or through the call button on the hotel website, and tests run in the browser. Her webhook tools and the signed post-call webhook reach Nginx on a Hostinger VPS, which passes only /webhook/ on to n8n. The n8n workflows work on PostgreSQL as the role hotel_app and email new requests and a weekly report to the team through Gmail. I reach the n8n editor through an SSH tunnel. Website guests and the hotel team use the same React app, which Nginx serves as static files, and Nginx passes only /api/ on to the Django API. The API works on PostgreSQL as hotel_team for the team area and as hotel_web for the website, keeps its users and sessions as team_django, and hands new website requests to n8n. On my computer, Claude Desktop and Claude Code talk over stdio to the MCP server, which reads PostgreSQL through an SSH tunnel as hotel_mcp. The API and the React app in the browser report errors to Sentry in the EU." src="docs/architecture-light.svg">
 </picture>
+</a>
+
+Green: a call and its tool calls. Red dashed: protected access to the server
+(TLS, key, HMAC, session, SSH tunnel). Purple dashed: error reports.
 
 ---
 

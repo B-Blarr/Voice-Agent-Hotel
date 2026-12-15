@@ -389,3 +389,7 @@ jobs:
           answer=$(curl -sS -o /dev/null -w '%{http_code} %{content_type}' https://elmblick.benjaminblarr.de/api/auth/me/)
           echo "/api/auth/me/: $answer"
           echo "$answer" | grep -q '^403 application/json'
+          # The MCP server must refuse a request without its token with 401 JSON.
+          answer=$(curl -sS -o /dev/null -w '%{http_code} %{content_type}' -X POST https://elmblick.benjaminblarr.de/mcp)
+          echo "/mcp: $answer"
+          echo "$answer" | grep -q '^401 application/json'

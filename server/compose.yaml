@@ -1,4 +1,4 @@
-# Voice agent Hotel Elmblick: n8n with its own PostgreSQL and the team area API
+# Voice agent Hotel Elmblick: n8n with its own PostgreSQL, the team area API and the MCP server
 # On the VPS: /opt/voice-agent/compose.yaml, the repository cloned to /opt/voice-agent/repo
 # Secrets live in /opt/voice-agent/.env (server only, see .env.example)
 
@@ -85,6 +85,28 @@ services:
       SENTRY_DSN: ${TEAM_SENTRY_DSN:-}
       TZ: Europe/Berlin
     mem_limit: 256m
+
+  mcp:
+    # The MCP server over HTTP for the assistant on the portfolio, in the same
+    # profile as the team area. Nginx passes /mcp on to it.
+    profiles: ["team"]
+    build: ./repo/mcp_server
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8004:8004"
+    environment:
+      MCP_DB_HOST: postgres
+      MCP_DB_PORT: 5432
+      # The password of hotel_mcp from sql/012_mcp_role.sql.
+      MCP_DB_PASSWORD: ${MCP_DB_PASSWORD:-}
+      # Without a token of at least 32 characters the server does not start.
+      MCP_API_TOKEN: ${MCP_API_TOKEN:-}
+      MCP_ALLOWED_HOSTS: elmblick.benjaminblarr.de
+      TZ: Europe/Berlin
+    mem_limit: 128m
 
 volumes:
   postgres_data:

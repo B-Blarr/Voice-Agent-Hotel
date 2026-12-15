@@ -104,8 +104,8 @@ sind erfunden. Angaben zu Anfahrt und Umgebung sind echt (geprüft am 15.10.2026
 
 ## Tagungen und Feiern
 
-- Drei Tagungsräume: ein kleiner für bis zu 5 Personen und zwei für jeweils bis zu 20 Personen. Die beiden größeren
-  lassen sich zu einem Raum für bis zu 50 Personen verbinden.
+- Drei Tagungsräume: der Besprechungsraum Birke für bis zu 5 Personen und die Seminarräume Buche und Eiche für jeweils
+  bis zu 20 Personen. Buche und Eiche lassen sich zu einem Raum für bis zu 50 Personen verbinden.
 - Tagungen, Events und Feiern bespricht das Tagungsteam persönlich. Anfragen werden aufgenommen und es gibt einen
   Rückruf. Informationen stehen auch auf der Website.
 

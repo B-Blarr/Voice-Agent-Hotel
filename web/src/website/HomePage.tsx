@@ -1,10 +1,12 @@
 import { Link } from 'react-router';
 import fieldPathImage from '../assets/feldweg.webp';
 import hotelImage from '../assets/hotel.webp';
+import meetingRoomImage from '../assets/tagungsraum.webp';
 import forestImage from '../assets/wald.webp';
 import { formatEuro } from '../utils/format';
 import { buttonClasses } from './buttonClasses';
 import { Container } from './Container';
+import { phoneHref, phoneNumber } from './phone';
 import { ROOMS } from './rooms';
 import { SearchForm } from './SearchForm';
 import { SectionTitle } from './SectionTitle';
@@ -18,7 +20,10 @@ const FACTS = [
   ['Waldblick', 'Etwa die Hälfte der Zimmer und beide Suiten schauen auf den Elm.'],
   ['Parken am Haus', 'Kostenlos, mit vier Ladestationen für E-Autos.'],
   ['Hunde willkommen', 'Für 19 € pro Nacht.'],
-  ['Restaurant am Abend', 'Mittwoch bis Sonntag von 17 bis 22 Uhr, auch für Gäste von außerhalb.'],
+  [
+    'Restaurant am Abend',
+    'Mittwoch bis Sonntag von 17 bis 22 Uhr, auch für Gäste von außerhalb. Tische reservieren Sie telefonisch.',
+  ],
 ];
 
 /** The photo of the beech forest with the main heading, under the see-through header. */
@@ -136,6 +141,65 @@ function RoomsTeaser() {
   );
 }
 
+const MEETING_ROOMS = [
+  ['Besprechungsraum Birke', 'bis 5 Personen'],
+  ['Seminarräume Buche und Eiche', 'je bis 20 Personen'],
+  ['Buche und Eiche verbunden', 'bis 50 Personen'],
+];
+
+/**
+ * The meeting rooms with their sizes. The meeting team arranges everything in person,
+ * so the section ends with Nina's number instead of a form. The picture is generated,
+ * which the footer says on every page.
+ */
+function Meetings() {
+  const phone = phoneNumber();
+  return (
+    <section aria-labelledby="meetings-title" className="pb-18 lg:pb-26">
+      <Container className="grid items-center gap-10 lg:grid-cols-[1.15fr_1fr] lg:gap-16">
+        <div>
+          <SectionTitle id="meetings-title">Tagen am Waldrand</SectionTitle>
+          <p className="mt-5 max-w-[58ch]">
+            Für Workshops, Klausurtage und Familienfeiern stehen Ihnen drei Tagungsräume zur
+            Verfügung. In den Pausen sind Sie in wenigen Schritten im wunderschönen Buchenwald.
+          </p>
+          <dl className="mt-6 max-w-[58ch] border-t border-limestone-300">
+            {MEETING_ROOMS.map(([room, size]) => (
+              <div
+                key={room}
+                className="flex flex-wrap items-baseline justify-between gap-x-6 border-b border-limestone-300 py-3"
+              >
+                <dt>{room}</dt>
+                <dd className="ml-auto font-medium text-forest-700 lining-nums tabular-nums">
+                  {size}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-6 max-w-[58ch]">
+            Ablauf, Verpflegung und Zimmer für Ihre Gruppe bespricht unser Tagungsteam gern
+            persönlich. Rufen Sie einfach an: Nina nimmt Ihre Anfrage rund um die Uhr auf, und wir
+            rufen Sie zurück.
+          </p>
+          {phone && (
+            <a href={phoneHref(phone)} className={`mt-6 ${buttonClasses('dark')}`}>
+              Nina anrufen
+            </a>
+          )}
+        </div>
+        <img
+          src={meetingRoomImage}
+          alt="Ein Tagungsraum mit langem Holztisch für zwanzig Personen, Flipchart und großen Fenstern zum herbstlichen Buchenwald"
+          width={1400}
+          height={933}
+          loading="lazy"
+          className="lg:order-first"
+        />
+      </Container>
+    </section>
+  );
+}
+
 /** A strip with the field path photo that leads to the page about location and travel. */
 function LocationStrip() {
   return (
@@ -175,6 +239,7 @@ export function HomePage() {
       <SearchForm />
       <Welcome />
       <RoomsTeaser />
+      <Meetings />
       <LocationStrip />
     </>
   );

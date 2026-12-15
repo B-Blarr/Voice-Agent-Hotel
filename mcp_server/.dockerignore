@@ -1,0 +1,8 @@
+# The image gets its settings from compose.yaml, never from a local file with passwords.
+.env
+live.env
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+tests/

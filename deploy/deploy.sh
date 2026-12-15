@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Rolls out the team area API on the server.
+# Rolls out the team area API and the MCP server on the server.
 #
 # This file is the forced command of the API deploy key: whatever the GitHub
 # Actions runner sends, only this script runs. The runner sends "<mode> <commit>"
 # and SSH passes it in SSH_ORIGINAL_COMMAND.
 #
 #   check   reports what would change, changes nothing
-#   deploy  moves the clone to <commit>, rebuilds the container, migrates
+#   deploy  moves the clone to <commit>, rebuilds the containers, migrates
 #
 # Installed by hand as /opt/voice-agent/deploy.sh (see docs/SETUP.md), so a
 # commit cannot change what the key is allowed to do.
@@ -43,7 +43,7 @@ fi
 current=$(git -C "$repo" rev-parse HEAD)
 echo "Deployed: $current"
 echo "Target:   $commit"
-git -C "$repo" diff --stat "$current" "$commit" -- api server/compose.yaml deploy
+git -C "$repo" diff --stat "$current" "$commit" -- api mcp_server server/compose.yaml deploy
 
 # SQL migrations stay a manual step and run before the code that needs them.
 # sql_applied lists every file from sql/ that has been run on this server.
@@ -72,10 +72,11 @@ fi
 git -C "$repo" merge --ff-only --quiet "$commit"
 cp "$repo/server/compose.yaml" "$base/compose.yaml"
 
-# The next three run on every deploy, even without changes, so a re-run of a
+# The next four run on every deploy, even without changes, so a re-run of a
 # deploy that failed halfway finishes the job.
 "${compose[@]}" config --quiet
 "${compose[@]}" up --detach --build team-api
 "${compose[@]}" exec -T team-api python manage.py migrate --noinput
+"${compose[@]}" up --detach --build mcp
 
 echo "Deployed $commit."

@@ -30,8 +30,7 @@ sind erfunden. Angaben zu Anfahrt und Umgebung sind echt (geprüft am 15.10.2026
 - Das Haus hat drei Etagen: Erdgeschoss (Zimmer 101 bis 108), erster Stock (201 bis 209) und zweiter Stock (301 bis
   308, dort auch die beiden Suiten). Es gibt einen Aufzug.
 - Etwa die Hälfte der Zimmer und beide Suiten haben Waldblick. Ein bestimmtes Zimmer, eine Etage oder den Waldblick
-  nimmt Nina als Wunsch auf, garantieren kann sie ihn nicht. Fest buchen lässt sich ein Zimmer mit Waldblick nur
-  online, dann mit 10 € Aufpreis pro Nacht (bei den Suiten inklusive).
+  nimmt Nina als Wunsch auf, garantieren kann sie ihn nicht. Nur bei den Suiten ist der Waldblick sicher.
 
 ## Kinder, Zustellbett und Babybett
 
@@ -70,7 +69,7 @@ sind erfunden. Angaben zu Anfahrt und Umgebung sind echt (geprüft am 15.10.2026
   Restaurants, Empfehlungen gibt die Rezeption.
 - Auch Gäste, die nicht im Hotel wohnen, sind willkommen.
 - Es gibt vegetarische Gerichte und auf Wunsch auch vegane.
-- Tische kann man online reservieren.
+- Einen Tisch reserviert das Team. Nina nimmt den Wunsch mit Datum, Uhrzeit und Personenzahl als Rückrufbitte auf.
 
 ## Anfahrt
 

@@ -5,10 +5,16 @@ from urllib.parse import parse_qs, urlparse
 
 import psycopg
 import pytest
-from mcp.server.auth.provider import AuthorizationParams, RegistrationError, TokenError
+from mcp.server.auth.provider import (
+    AuthorizationParams,
+    AuthorizeError,
+    RegistrationError,
+    TokenError,
+)
 from mcp.shared.auth import OAuthClientInformationFull
 from pydantic import AnyUrl
 
+import oauth
 from oauth import CLAUDE_CALLBACK, MAX_CLIENTS, HotelOAuthProvider, digest, is_allowed_redirect
 
 pytestmark = pytest.mark.anyio
@@ -183,11 +189,37 @@ async def test_refresh_replaces_the_refresh_token(provider):
 
     new = await provider.exchange_refresh_token(registered, old, [])
 
-    assert await provider.load_refresh_token(registered, tokens.refresh_token) is None
     assert await provider.load_refresh_token(registered, new.refresh_token) is not None
     assert await provider.load_access_token(new.access_token) is not None
     with pytest.raises(TokenError):
         await provider.exchange_refresh_token(registered, old, [])
+
+
+async def test_a_reused_refresh_token_ends_the_whole_connection(provider):
+    registered, tokens = await tokens_for(provider)
+    old = await provider.load_refresh_token(registered, tokens.refresh_token)
+    new = await provider.exchange_refresh_token(registered, old, [])
+
+    assert await provider.load_refresh_token(registered, tokens.refresh_token) is None
+
+    assert await provider.load_refresh_token(registered, new.refresh_token) is None
+    assert await provider.load_access_token(new.access_token) is None
+
+
+async def test_tokens_of_a_foreign_shape_need_no_lookup(provider):
+    assert await provider.load_access_token("x" * 42) is None
+    assert await provider.load_access_token("a b" * 15) is None
+
+
+async def test_sign_ins_stop_at_the_limit(provider, monkeypatch):
+    monkeypatch.setattr(oauth, "MAX_PENDING_LOGINS", 2)
+    registered = client()
+    await provider.register_client(registered)
+    await provider.authorize(registered, params())
+    await provider.authorize(registered, params())
+
+    with pytest.raises(AuthorizeError):
+        await provider.authorize(registered, params())
 
 
 async def test_a_refresh_token_is_no_access_token(provider):

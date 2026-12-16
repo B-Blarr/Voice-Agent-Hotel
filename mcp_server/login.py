@@ -30,8 +30,10 @@ LOGIN_PATH = "/oauth/login"
 # scrypt with 16 MiB of memory per attempt, which the 128 MB container affords.
 SCRYPT_N, SCRYPT_R, SCRYPT_P = 2**14, 8, 1
 
-# Only one person signs in, so the lock counts every failure, wherever it comes from.
+# Within LOCK_SECONDS an address gets MAX_FAILURES wrong passwords, all addresses
+# together MAX_TOTAL_FAILURES. Only one person signs in, so both can be strict.
 MAX_FAILURES = 5
+MAX_TOTAL_FAILURES = 20
 LOCK_SECONDS = 15 * 60
 FAILURE_DELAY = 1.0
 
@@ -71,21 +73,27 @@ def verify_password(password: str, stored: str) -> bool:
 
 
 class FailureLock:
-    """Locks the login for everyone after too many wrong passwords in a short time."""
+    """Locks an address after too many wrong passwords, and the login after many more."""
 
     def __init__(self) -> None:
-        self.failures: deque[float] = deque()
+        self.failures: deque[tuple[float, str]] = deque()
 
     def _forget_old(self) -> None:
-        while self.failures and self.failures[0] < time.monotonic() - LOCK_SECONDS:
+        while self.failures and self.failures[0][0] < time.monotonic() - LOCK_SECONDS:
             self.failures.popleft()
 
-    def locked(self) -> bool:
+    def locked(self, address: str) -> bool:
         self._forget_old()
-        return len(self.failures) >= MAX_FAILURES
+        from_address = sum(1 for _, failed in self.failures if failed == address)
+        return from_address >= MAX_FAILURES or len(self.failures) >= MAX_TOTAL_FAILURES
 
-    def fail(self) -> None:
-        self.failures.append(time.monotonic())
+    def fail(self, address: str) -> None:
+        self.failures.append((time.monotonic(), address))
+
+
+def client_address(request: Request) -> str:
+    """The visitor's address from Nginx; the container itself only sees the Docker gateway."""
+    return request.headers.get("x-real-ip") or (request.client.host if request.client else "")
 
 
 def page(body: str, status_code: int = 200) -> HTMLResponse:
@@ -119,8 +127,9 @@ def form(request: str, info: dict[str, str], error: str = "") -> str:
     """The sign-in form, with the client and the host Claude returns to."""
     message = f'<p class="error">{html.escape(error)}</p>' if error else ""
     return f"""<h1>Zugriff auf den MCP-Server</h1>
-<p><strong>{html.escape(info["client_name"])}</strong> möchte die Werkzeuge von Hotel Elmblick
-nutzen und kehrt danach zu <strong>{html.escape(info["redirect_host"])}</strong> zurück.</p>
+<p><strong>{html.escape(info["client_name"])}</strong> (so nennt sich der Client selbst)
+möchte die Werkzeuge von Hotel Elmblick nutzen und kehrt danach zu
+<strong>{html.escape(info["redirect_host"])}</strong> zurück.</p>
 <p>Bestätige nur, wenn du die Verbindung gerade selbst in Claude gestartet hast.</p>
 {message}
 <form method="post" action="{LOGIN_PATH}">
@@ -147,8 +156,13 @@ def locked() -> HTMLResponse:
 
 
 def login_routes(provider: HotelOAuthProvider, password_hash: str) -> list[Route]:
-    """The login page as GET and POST on one path, with its own failure lock."""
+    """The login page as GET and POST on one path, with its own failure lock.
+
+    One password check at a time, outside the event loop: a burst of requests can
+    neither slip past the lock nor stall /mcp, and scrypt's 16 MiB are needed once.
+    """
     lock = FailureLock()
+    check = asyncio.Semaphore(1)
 
     async def show(request: Request) -> Response:
         reference = request.query_params.get("request", "")
@@ -158,13 +172,17 @@ def login_routes(provider: HotelOAuthProvider, password_hash: str) -> list[Route
     async def submit(request: Request) -> Response:
         data = await request.form()
         reference, password = str(data.get("request", "")), str(data.get("password", ""))
-        if lock.locked():
-            return locked()
+        address = client_address(request)
         info = await provider.describe_login(reference)
         if not info:
             return expired()
-        if not verify_password(password, password_hash):
-            lock.fail()
+        async with check:
+            if lock.locked(address):
+                return locked()
+            right = await asyncio.to_thread(verify_password, password, password_hash)
+            if not right:
+                lock.fail(address)
+        if not right:
             await asyncio.sleep(FAILURE_DELAY)
             return page(form(reference, info, "Das Passwort stimmt nicht."), status_code=401)
         redirect = await provider.complete_login(reference)

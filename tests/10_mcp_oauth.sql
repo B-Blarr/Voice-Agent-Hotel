@@ -9,6 +9,8 @@ BEGIN
     ASSERT has_table_privilege('hotel_mcp_auth', 'mcp_auth.tokens', 'SELECT, INSERT, DELETE'), 'hotel_mcp_auth muss Tokens verwalten koennen';
     ASSERT has_table_privilege('hotel_mcp_auth', 'mcp_auth.clients', 'SELECT, INSERT, DELETE'), 'hotel_mcp_auth muss Clients verwalten koennen';
     ASSERT NOT has_table_privilege('hotel_mcp_auth', 'mcp_auth.tokens', 'UPDATE, TRUNCATE'), 'hotel_mcp_auth darf Tokens nicht aendern';
+    ASSERT has_table_privilege('hotel_mcp_auth', 'mcp_auth.used_refresh_tokens', 'SELECT, INSERT, DELETE'), 'hotel_mcp_auth muss verbrauchte Refresh-Tokens verwalten koennen';
+    ASSERT (SELECT rolconnlimit FROM pg_roles WHERE rolname = 'hotel_mcp_auth') = 5, 'hotel_mcp_auth braucht eine Obergrenze fuer Verbindungen';
 
     -- Nothing of the hotel.
     ASSERT NOT has_table_privilege('hotel_mcp_auth', 'buchungsanfragen', 'SELECT'), 'hotel_mcp_auth darf keine Buchungsanfragen lesen';

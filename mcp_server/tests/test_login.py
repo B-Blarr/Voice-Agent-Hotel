@@ -8,6 +8,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 import psycopg
 import pytest
@@ -18,7 +19,14 @@ from pydantic import AnyUrl
 from starlette.applications import Starlette
 
 import login
-from login import LOGIN_PATH, MAX_FAILURES, hash_password, login_routes, verify_password
+from login import (
+    LOGIN_PATH,
+    MAX_FAILURES,
+    MAX_TOTAL_FAILURES,
+    hash_password,
+    login_routes,
+    verify_password,
+)
 from oauth import CLAUDE_CALLBACK, HotelOAuthProvider
 
 PASSWORD = "richtiges-passwort"
@@ -95,12 +103,13 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def call(url: str, data: dict | None = None):
+def call(url: str, data: dict | None = None, address: str | None = None):
     """GET or POST without following redirects; return status, headers and body."""
     body = urllib.parse.urlencode(data).encode() if data is not None else None
+    headers = {"X-Real-IP": address} if address else {}
     opener = urllib.request.build_opener(NoRedirect)
     try:
-        with opener.open(urllib.request.Request(url, data=body)) as response:
+        with opener.open(urllib.request.Request(url, data=body, headers=headers)) as response:
             return response.status, response.headers, response.read().decode()
     except urllib.error.HTTPError as error:
         return error.code, error.headers, error.read().decode()
@@ -177,3 +186,33 @@ def test_too_many_failures_lock_even_the_right_password(base_url, provider):
 
     assert status == 429
     assert "gesperrt" in body
+
+
+def test_the_lock_of_one_address_leaves_the_others_open(base_url, provider):
+    reference = pending_request(provider)
+    for _ in range(MAX_FAILURES):
+        call(f"{base_url}{LOGIN_PATH}", {"request": reference, "password": "x"}, "203.0.113.1")
+
+    right = {"request": reference, "password": PASSWORD}
+    assert call(f"{base_url}{LOGIN_PATH}", right, "203.0.113.1")[0] == 429
+    assert call(f"{base_url}{LOGIN_PATH}", right, "198.51.100.7")[0] == 303
+
+
+def test_many_addresses_together_lock_the_login(base_url, provider):
+    reference = pending_request(provider)
+    for number in range(MAX_TOTAL_FAILURES):
+        address = f"203.0.113.{number // MAX_FAILURES + 1}"
+        call(f"{base_url}{LOGIN_PATH}", {"request": reference, "password": "x"}, address)
+
+    right = {"request": reference, "password": PASSWORD}
+    assert call(f"{base_url}{LOGIN_PATH}", right, "198.51.100.7")[0] == 429
+
+
+def test_a_burst_of_guesses_cannot_slip_past_the_lock(base_url, provider):
+    reference = pending_request(provider)
+    wrong = {"request": reference, "password": "x"}
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        statuses = list(pool.map(lambda _: call(f"{base_url}{LOGIN_PATH}", wrong)[0], range(12)))
+
+    assert statuses.count(401) == MAX_FAILURES
+    assert statuses.count(429) == 12 - MAX_FAILURES

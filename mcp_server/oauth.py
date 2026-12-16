@@ -6,12 +6,14 @@ hotel_mcp_auth and stores codes, tokens and sign-in requests only as SHA-256 has
 Next to the OAuth tokens it accepts the fixed token of the portfolio assistant.
 """
 
+import asyncio
 import hashlib
 import hmac
 import os
 import re
 import secrets
 import time
+import weakref
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -21,6 +23,7 @@ from mcp.server.auth.provider import (
     AccessToken,
     AuthorizationCode,
     AuthorizationParams,
+    AuthorizeError,
     RefreshToken,
     RegistrationError,
     TokenError,
@@ -37,8 +40,19 @@ PORTFOLIO_CLIENT = "portfolio"
 ACCESS_SECONDS = 60 * 60
 REFRESH_SECONDS = 30 * 24 * 60 * 60
 CODE_SECONDS = 5 * 60
-LOGIN_SECONDS = 10 * 60
+LOGIN_SECONDS = 5 * 60
 MAX_CLIENTS = 50
+MAX_PENDING_LOGINS = 100
+
+# Fewer at a time than the role's CONNECTION LIMIT of 5 in sql/014: a burst of
+# requests waits here instead of failing on the database.
+DB_CONNECTIONS = 4
+_db_slots: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = (
+    weakref.WeakKeyDictionary()
+)
+
+# Every token this server issues looks like this, so anything else needs no lookup.
+TOKEN_SHAPE = re.compile(r"[A-Za-z0-9_-]{43}")
 
 # The hosted Claude apps return here; Claude Code uses a loopback address on any port.
 CLAUDE_CALLBACK = "https://claude.ai/api/mcp/auth_callback"
@@ -55,9 +69,23 @@ def is_allowed_redirect(uri: str) -> bool:
     return uri == CLAUDE_CALLBACK or LOOPBACK_CALLBACK.fullmatch(uri) is not None
 
 
+def db_slots() -> asyncio.Semaphore:
+    """The connection slots of the running event loop."""
+    loop = asyncio.get_running_loop()
+    if loop not in _db_slots:
+        _db_slots[loop] = asyncio.Semaphore(DB_CONNECTIONS)
+    return _db_slots[loop]
+
+
 @asynccontextmanager
 async def connect() -> AsyncGenerator[psycopg.AsyncConnection[DictRow]]:
     """Open one transaction as hotel_mcp_auth, which reaches only the schema mcp_auth."""
+    async with db_slots(), _open() as connection:
+        yield connection
+
+
+@asynccontextmanager
+async def _open() -> AsyncGenerator[psycopg.AsyncConnection[DictRow]]:
     try:
         connection = await psycopg.AsyncConnection[DictRow].connect(
             host=setting("MCP_DB_HOST"),
@@ -101,7 +129,7 @@ class HotelOAuthProvider:
             )
         full = False
         async with connect() as connection:
-            await self._forget_unused_clients(connection)
+            await self._clean_up(connection)
             row = await (
                 await connection.execute("SELECT count(*) AS n FROM mcp_auth.clients")
             ).fetchone()
@@ -116,15 +144,18 @@ class HotelOAuthProvider:
             raise RegistrationError("invalid_client_metadata", "Too many registered clients.")
 
     @staticmethod
-    async def _forget_unused_clients(connection: psycopg.AsyncConnection[Any]) -> None:
-        """Delete clients older than a day that never got a token, and everything expired."""
+    async def _clean_up(connection: psycopg.AsyncConnection[Any]) -> None:
+        """Delete everything expired, and clients that got no token within an hour."""
         await connection.execute("DELETE FROM mcp_auth.pending_logins WHERE expires_at < now()")
         await connection.execute("DELETE FROM mcp_auth.codes WHERE expires_at < now()")
         await connection.execute("DELETE FROM mcp_auth.tokens WHERE expires_at < now()")
         await connection.execute(
+            "DELETE FROM mcp_auth.used_refresh_tokens WHERE expires_at < now()"
+        )
+        await connection.execute(
             """
             DELETE FROM mcp_auth.clients AS c
-            WHERE c.created_at < now() - interval '1 day'
+            WHERE c.created_at < now() - interval '1 hour'
               AND NOT EXISTS (SELECT 1 FROM mcp_auth.tokens AS t WHERE t.client_id = c.client_id)
             """
         )
@@ -135,18 +166,27 @@ class HotelOAuthProvider:
         """Park the request and send the browser to the login page with a one-time reference."""
         request = secrets.token_urlsafe(32)
         async with connect() as connection:
-            await connection.execute(
-                """
-                INSERT INTO mcp_auth.pending_logins (request_hash, client_id, params, expires_at)
-                VALUES (%s, %s, %s, now() + make_interval(secs => %s))
-                """,
-                (
-                    digest(request),
-                    client.client_id,
-                    Jsonb(params.model_dump(mode="json")),
-                    LOGIN_SECONDS,
-                ),
-            )
+            await self._clean_up(connection)
+            row = await (
+                await connection.execute("SELECT count(*) AS n FROM mcp_auth.pending_logins")
+            ).fetchone()
+            full = row is not None and row["n"] >= MAX_PENDING_LOGINS
+            if not full:
+                await connection.execute(
+                    """
+                    INSERT INTO mcp_auth.pending_logins
+                        (request_hash, client_id, params, expires_at)
+                    VALUES (%s, %s, %s, now() + make_interval(secs => %s))
+                    """,
+                    (
+                        digest(request),
+                        client.client_id,
+                        Jsonb(params.model_dump(mode="json")),
+                        LOGIN_SECONDS,
+                    ),
+                )
+        if full:
+            raise AuthorizeError("temporarily_unavailable", "Too many sign-ins at once.")
         return construct_redirect_uri(self.login_url, request=request)
 
     async def describe_login(self, request: str) -> dict[str, str] | None:
@@ -253,14 +293,19 @@ class HotelOAuthProvider:
     async def load_refresh_token(
         self, client: OAuthClientInformationFull, refresh_token: str
     ) -> RefreshToken | None:
-        """Load a refresh token of this client that has not expired."""
+        """Load a refresh token of this client; a used one ends the whole connection."""
+        if not TOKEN_SHAPE.fullmatch(refresh_token):
+            return None
+        if await self._was_used(refresh_token):
+            await self._end_connection(client.client_id)
+            return None
         row = await self._load_token(refresh_token, "refresh", client.client_id)
         return RefreshToken(token=refresh_token, **row) if row else None
 
     async def exchange_refresh_token(
         self, client: OAuthClientInformationFull, refresh_token: RefreshToken, scopes: list[str]
     ) -> OAuthToken:
-        """Replace the refresh token on every use and issue a new pair."""
+        """Replace the refresh token on every use, remember the old one and issue a new pair."""
         async with connect() as connection:
             deleted = await connection.execute(
                 "DELETE FROM mcp_auth.tokens WHERE token_hash = %s AND kind = 'refresh'",
@@ -268,6 +313,13 @@ class HotelOAuthProvider:
             )
             tokens = None
             if deleted.rowcount == 1:
+                await connection.execute(
+                    """
+                    INSERT INTO mcp_auth.used_refresh_tokens (token_hash, client_id, expires_at)
+                    VALUES (%s, %s, now() + make_interval(secs => %s))
+                    """,
+                    (digest(refresh_token.token), client.client_id, REFRESH_SECONDS),
+                )
                 tokens = await self._issue(
                     connection,
                     client.client_id,
@@ -284,17 +336,33 @@ class HotelOAuthProvider:
             token.encode(), self.portfolio_token.encode()
         ):
             return AccessToken(token=token, client_id=PORTFOLIO_CLIENT, scopes=[SCOPE])
+        if not TOKEN_SHAPE.fullmatch(token):
+            return None
         row = await self._load_token(token, "access")
         return AccessToken(token=token, **row) if row else None
 
     async def revoke_token(self, token: AccessToken | RefreshToken) -> None:
         """End the whole connection of the client: its access and refresh tokens."""
-        if token.client_id == PORTFOLIO_CLIENT:
-            return
+        if token.client_id != PORTFOLIO_CLIENT:
+            await self._end_connection(token.client_id)
+
+    @staticmethod
+    async def _end_connection(client_id: str) -> None:
         async with connect() as connection:
             await connection.execute(
-                "DELETE FROM mcp_auth.tokens WHERE client_id = %s", (token.client_id,)
+                "DELETE FROM mcp_auth.tokens WHERE client_id = %s", (client_id,)
             )
+
+    @staticmethod
+    async def _was_used(refresh_token: str) -> bool:
+        async with connect() as connection:
+            row = await (
+                await connection.execute(
+                    "SELECT 1 FROM mcp_auth.used_refresh_tokens WHERE token_hash = %s",
+                    (digest(refresh_token),),
+                )
+            ).fetchone()
+        return row is not None
 
     @staticmethod
     async def _load_token(

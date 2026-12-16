@@ -13,7 +13,9 @@
 -- The password for hotel_mcp_auth is set interactively with \password,
 -- so it never ends up in this file or in the psql history.
 
-CREATE ROLE hotel_mcp_auth LOGIN;
+-- At most five connections, so a flood of sign-in requests cannot use up the
+-- connections that Nina, the team area and n8n need.
+CREATE ROLE hotel_mcp_auth LOGIN CONNECTION LIMIT 5;
 \password hotel_mcp_auth
 
 GRANT CONNECT ON DATABASE hotel TO hotel_mcp_auth;
@@ -57,11 +59,19 @@ CREATE TABLE mcp_auth.tokens (
 );
 CREATE INDEX ON mcp_auth.tokens (client_id);
 
+-- Refresh tokens that were already exchanged. If one comes back, someone holds a
+-- copy, and the whole connection of that client ends (RFC 9700, 4.14).
+CREATE TABLE mcp_auth.used_refresh_tokens (
+    token_hash text PRIMARY KEY,
+    client_id  text NOT NULL REFERENCES mcp_auth.clients ON DELETE CASCADE,
+    expires_at timestamptz NOT NULL
+);
+
 RESET ROLE;
 
 -- Reading, adding and deleting rows; nothing in the hotel schema.
 GRANT USAGE ON SCHEMA mcp_auth TO hotel_mcp_auth;
 GRANT SELECT, INSERT, DELETE ON ALL TABLES IN SCHEMA mcp_auth TO hotel_mcp_auth;
 
--- Check: the four tables list hotel_mcp_auth=ard/hotel_owner
+-- Check: the five tables list hotel_mcp_auth=ard/hotel_owner
 \dp mcp_auth.*

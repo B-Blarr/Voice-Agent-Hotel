@@ -7,7 +7,7 @@
     "quality_profile": "showcase",
     "viewBox": [
       1040,
-      1010
+      1180
     ],
     "views": [
       {
@@ -58,9 +58,11 @@
         "focus": [
           "claude",
           "mcp",
-          "pg"
+          "pg",
+          "claudeapi",
+          "mcphttp"
         ],
-        "note": "Claude asks about calls, open requests and free rooms through four read-only tools. hotel_mcp never reads a name."
+        "note": "Four read-only tools as hotel_mcp: locally over stdio, on the VPS behind a token, where my portfolio assistant may use two of them."
       },
       {
         "id": "public",
@@ -75,9 +77,11 @@
           "web",
           "api",
           "admin",
-          "mcp"
+          "mcp",
+          "claudeapi",
+          "mcphttp"
         ],
-        "note": "Public: /webhook/ on the n8n subdomain, the React app and /api/ on elmblick. The editor and the MCP database access need a tunnel."
+        "note": "Public: /webhook/ on n8n, the React app, /api/ and /mcp (token) on elmblick. The n8n editor and the local MCP database access need a tunnel."
       }
     ],
     "output": "architecture.html"
@@ -201,7 +205,7 @@
       "label": "PostgreSQL 16",
       "sublabel": "one role per service, no double bookings",
       "pos": [
-        650,
+        510,
         750
       ],
       "size": [
@@ -300,7 +304,7 @@
       "sublabel": "error reports",
       "pos": [
         790,
-        900
+        1050
       ],
       "size": [
         190,
@@ -348,6 +352,34 @@
         160,
         72
       ]
+    },
+    {
+      "id": "mcphttp",
+      "type": "backend",
+      "label": "MCP server",
+      "sublabel": "Streamable HTTP, read only",
+      "pos": [
+        790,
+        750
+      ],
+      "size": [
+        190,
+        72
+      ]
+    },
+    {
+      "id": "claudeapi",
+      "type": "external",
+      "label": "Claude API",
+      "sublabel": "MCP connector",
+      "pos": [
+        790,
+        900
+      ],
+      "size": [
+        190,
+        72
+      ]
     }
   ],
   "boundaries": [
@@ -370,7 +402,8 @@
         "n8n",
         "pg",
         "web",
-        "api"
+        "api",
+        "mcphttp"
       ],
       "pad": 20
     },
@@ -440,7 +473,8 @@
       "from": "n8n",
       "to": "pg",
       "label": "workflows as hotel_app",
-      "toSide": "top"
+      "toSide": "top",
+      "fromSide": "bottom"
     },
     {
       "id": "admin-n8n",
@@ -454,7 +488,7 @@
       "from": "n8n",
       "to": "gmail",
       "label": "new requests, weekly report",
-      "fromSide": "bottom",
+      "fromSide": "left",
       "toSide": "right"
     },
     {
@@ -503,19 +537,34 @@
       "from": "api",
       "to": "pg",
       "label": "SQL, three roles",
-      "toSide": "top"
+      "toSide": "right",
+      "fromSide": "left"
     },
     {
       "id": "api-sentry",
       "from": "api",
       "to": "sentry",
-      "label": "errors",
+      "label": "API errors",
       "variant": "dashed",
-      "fromSide": "bottom",
+      "fromSide": "right",
       "toSide": "top",
+      "via": [
+        [
+          1010,
+          636
+        ],
+        [
+          1010,
+          1020
+        ],
+        [
+          885,
+          1020
+        ]
+      ],
       "labelAt": [
-        885,
-        871
+        945,
+        1020
       ]
     },
     {
@@ -560,7 +609,7 @@
       "label": "browser errors",
       "variant": "dashed",
       "fromSide": "right",
-      "toSide": "right",
+      "toSide": "bottom",
       "via": [
         [
           1024,
@@ -568,13 +617,34 @@
         ],
         [
           1024,
-          936
+          1140
+        ],
+        [
+          885,
+          1140
         ]
       ],
       "labelAt": [
-        965,
-        871
+        955,
+        1140
       ]
+    },
+    {
+      "id": "mcphttp-pg",
+      "from": "mcphttp",
+      "to": "pg",
+      "label": "hotel_mcp",
+      "fromSide": "left",
+      "toSide": "right"
+    },
+    {
+      "id": "claudeapi-mcphttp",
+      "from": "claudeapi",
+      "to": "mcphttp",
+      "label": "HTTPS /mcp + token",
+      "variant": "security",
+      "fromSide": "top",
+      "toSide": "bottom"
     }
   ],
   "cards": [
@@ -599,7 +669,7 @@
         "at most 30 calls a day, two at a time, a third caller waits",
         "monthly spending cap at ElevenLabs",
         "five website requests an hour per IP address",
-        "memory caps: n8n 1 GB, PostgreSQL 512 MB, API 256 MB"
+        "memory caps: n8n 1 GB, PostgreSQL 512 MB, API 256 MB, MCP 128 MB"
       ]
     },
     {
@@ -608,9 +678,9 @@
       "items": [
         "Nina live on a German local number",
         "website and team area live at elmblick.benjaminblarr.de",
-        "MCP server runs locally in Claude Desktop and Claude Code",
+        "MCP server local over stdio, on the VPS for my portfolio assistant",
         "GitHub Actions tests every pull request, deploys after merge",
-        "next: MCP server on the VPS (roadmap step 8)"
+        "next: OAuth login, so Claude Desktop and claude.ai can connect"
       ]
     }
   ]

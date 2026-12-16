@@ -37,12 +37,13 @@ OAuth, and behind a token for the assistant on my portfolio.
 <a href="docs/architecture-light.svg">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/architecture-dark.svg">
-  <img alt="Architecture: a caller reaches Nina on ElevenLabs through a Telnyx SIP trunk, by phone or through the call button on the hotel website, and tests run in the browser. Her webhook tools and the signed post-call webhook reach Nginx on a Hostinger VPS, which passes only /webhook/ on to n8n. The n8n workflows work on PostgreSQL as the role hotel_app and email new requests and a weekly report to the team through Gmail. I reach the n8n editor through an SSH tunnel. Website guests and the hotel team use the same React app, which Nginx serves as static files, and Nginx passes only /api/ on to the Django API. The API works on PostgreSQL as hotel_team for the team area and as hotel_web for the website, keeps its users and sessions as team_django, and hands new website requests to n8n. On my computer, Claude Desktop and Claude Code talk over stdio to the MCP server, which reads PostgreSQL through an SSH tunnel as hotel_mcp. On the VPS the same server runs in its own container, which Nginx reaches under /mcp; it answers only with a bearer token and reads PostgreSQL as hotel_mcp over the Docker network. The Claude API calls it there for the assistant on my portfolio. The API and the React app in the browser report errors to Sentry in the EU." src="docs/architecture-light.svg">
+  <img alt="Architecture: a caller reaches Nina on ElevenLabs through a Telnyx SIP trunk, by phone or through the call button on the hotel website, and tests run in the browser. Her webhook tools and the signed post-call webhook reach Nginx on a Hostinger VPS, which passes only /webhook/ on to n8n. The n8n workflows work on PostgreSQL as the role hotel_app and email new requests and a weekly report to the team through Gmail. I reach the n8n editor through an SSH tunnel. Website guests and the hotel team use the same React app, which Nginx serves as static files, and Nginx passes only /api/ on to the Django API. The API works on PostgreSQL as hotel_team for the team area and as hotel_web for the website, keeps its users and sessions as team_django, and hands new website requests to n8n. On my computer, Claude Desktop and Claude Code talk over stdio to the MCP server, which reads PostgreSQL through an SSH tunnel as hotel_mcp. On the VPS the same server runs in its own container, which Nginx reaches under /mcp; it answers only with a token and reads PostgreSQL as hotel_mcp over the Docker network. claude.ai, Claude Desktop and Claude Code get their token through an OAuth login there, and the Claude API calls it with a fixed token for the assistant on my portfolio. The API and the React app in the browser report errors to Sentry in the EU." src="docs/architecture-light.svg">
 </picture>
 </a>
 
 Green: a call and its tool calls. Red dashed: protected access to the server
-(TLS, key, HMAC, session, SSH tunnel, token). Purple dashed: error reports.
+(TLS, key, HMAC, session, SSH tunnel, OAuth, token). Purple dashed: error
+reports.
 
 ---
 
@@ -85,7 +86,7 @@ Green: a call and its tool calls. Red dashed: protected access to the server
 | React + TypeScript       | Team area and hotel website, built with Vite, React Router and Tailwind CSS |
 | Docker Compose, Nginx    | Containers and reverse proxy on a Hostinger VPS, TLS from Let's Encrypt |
 | Sentry (EU)              | Error reports from the API and the React app                    |
-| MCP Python SDK, Uvicorn  | Read-only MCP server: over stdio on my computer, over Streamable HTTP with an OAuth login for claude.ai, Claude Desktop and Claude Code and with a token for the portfolio assistant |
+| MCP Python SDK, Uvicorn  | MCP server with read-only tools: over stdio on my computer, over Streamable HTTP with an OAuth login for claude.ai, Claude Desktop and Claude Code and with a token for the portfolio assistant |
 | GitHub Actions           | Migrations, SQL, API and web tests, secret scan, deployment     |
 | pytest, Vitest           | Tests of the API and of the React app                           |
 

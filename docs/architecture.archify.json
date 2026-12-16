@@ -7,7 +7,7 @@
     "quality_profile": "showcase",
     "viewBox": [
       1040,
-      1180
+      1220
     ],
     "views": [
       {
@@ -60,9 +60,10 @@
           "mcp",
           "pg",
           "claudeapi",
-          "mcphttp"
+          "mcphttp",
+          "claudeapps"
         ],
-        "note": "Four read-only tools as hotel_mcp: locally over stdio, on the VPS behind a token, where my portfolio assistant may use two of them."
+        "note": "Four read-only tools as hotel_mcp: locally over stdio, on the VPS after an OAuth login or with the token of my portfolio, which gets two."
       },
       {
         "id": "public",
@@ -79,9 +80,10 @@
           "admin",
           "mcp",
           "claudeapi",
-          "mcphttp"
+          "mcphttp",
+          "claudeapps"
         ],
-        "note": "Public: /webhook/ on n8n, the React app, /api/ and /mcp (token) on elmblick. The n8n editor and the local MCP database access need a tunnel."
+        "note": "Public: /webhook/ on n8n, the React app, /api/ and /mcp with its login on elmblick. The n8n editor and the local MCP database need a tunnel."
       }
     ],
     "output": "architecture.html"
@@ -304,7 +306,7 @@
       "sublabel": "error reports",
       "pos": [
         790,
-        1050
+        1090
       ],
       "size": [
         190,
@@ -332,7 +334,7 @@
       "sublabel": "Desktop and Code",
       "pos": [
         40,
-        900
+        940
       ],
       "size": [
         130,
@@ -346,7 +348,7 @@
       "sublabel": "Python SDK, read only",
       "pos": [
         250,
-        900
+        940
       ],
       "size": [
         160,
@@ -357,7 +359,7 @@
       "id": "mcphttp",
       "type": "backend",
       "label": "MCP server (VPS)",
-      "sublabel": "Streamable HTTP, read only",
+      "sublabel": "Streamable HTTP, read-only tools",
       "pos": [
         790,
         750
@@ -374,7 +376,21 @@
       "sublabel": "Claude API, MCP connector",
       "pos": [
         790,
-        900
+        940
+      ],
+      "size": [
+        190,
+        72
+      ]
+    },
+    {
+      "id": "claudeapps",
+      "type": "external",
+      "label": "Claude apps",
+      "sublabel": "claude.ai, Desktop, Code",
+      "pos": [
+        510,
+        940
       ],
       "size": [
         190,
@@ -555,16 +571,16 @@
         ],
         [
           1010,
-          1020
+          1050
         ],
         [
           885,
-          1020
+          1050
         ]
       ],
       "labelAt": [
         945,
-        1020
+        1050
       ]
     },
     {
@@ -591,7 +607,25 @@
       "label": "SSH tunnel, hotel_mcp",
       "variant": "security",
       "fromSide": "right",
-      "toSide": "bottom"
+      "toSide": "bottom",
+      "via": [
+        [
+          440,
+          976
+        ],
+        [
+          440,
+          880
+        ],
+        [
+          605,
+          880
+        ]
+      ],
+      "labelAt": [
+        525,
+        880
+      ]
     },
     {
       "id": "api-n8n",
@@ -617,16 +651,16 @@
         ],
         [
           1024,
-          1140
+          1180
         ],
         [
           885,
-          1140
+          1180
         ]
       ],
       "labelAt": [
         955,
-        1140
+        1180
       ]
     },
     {
@@ -645,6 +679,15 @@
       "variant": "security",
       "fromSide": "top",
       "toSide": "bottom"
+    },
+    {
+      "id": "claudeapps-mcphttp",
+      "from": "claudeapps",
+      "to": "mcphttp",
+      "label": "HTTPS /mcp + OAuth",
+      "variant": "security",
+      "fromSide": "right",
+      "toSide": "bottom"
     }
   ],
   "cards": [
@@ -657,6 +700,7 @@
         "Nina's tools get bad input back as ok false with the reason",
         "a tampered or outdated call webhook gets 401",
         "hotel_mcp may read no name, phone number or wish",
+        "the MCP login keeps codes and tokens only as hashes",
         "a nightly job deletes requests after 30 days, calls after 90",
         "errors reach Sentry without user data, cookies or bodies"
       ]
@@ -669,6 +713,7 @@
         "at most 30 calls a day, two at a time, a third caller waits",
         "monthly spending cap at ElevenLabs",
         "five website requests an hour per IP address",
+        "MCP login locked 15 minutes after five wrong passwords",
         "memory caps: n8n 1 GB, PostgreSQL 512 MB, API 256 MB, MCP 128 MB"
       ]
     },
@@ -678,9 +723,8 @@
       "items": [
         "Nina live on a German local number",
         "website and team area live at elmblick.benjaminblarr.de",
-        "MCP server local over stdio, on the VPS for my portfolio assistant",
-        "GitHub Actions tests every pull request, deploys after merge",
-        "next: OAuth login, so Claude Desktop and claude.ai can connect"
+        "MCP server on the VPS, with OAuth login or the portfolio token",
+        "GitHub Actions tests every pull request, deploys after merge"
       ]
     }
   ]

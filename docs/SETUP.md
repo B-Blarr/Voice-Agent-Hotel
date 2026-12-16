@@ -61,9 +61,10 @@ and the availability function for stage 2, `sql/007_calls.sql` to
 `sql/009_retention.sql` the call table, the outcome view and the retention
 function for stage 4. `sql/010_team_role.sql` and `sql/011_team_database.sql`
 add the role and the database for the team area of stage 5,
-`sql/012_mcp_role.sql` the read-only role of the MCP server (step 9) and
-`sql/013_web_role.sql` the role of the hotel website. The passwords are set
-interactively with `\password`.
+`sql/012_mcp_role.sql` the read-only role of the MCP server (step 9),
+`sql/013_web_role.sql` the role of the hotel website and
+`sql/014_mcp_oauth.sql` the role and tables for the login to the MCP server
+(step 9). The passwords are set interactively with `\password`.
 
 ### 3. n8n
 
@@ -291,8 +292,9 @@ Three things stay manual:
 ### 9. MCP server
 
 The MCP server in `mcp_server/` runs on your computer, where Claude Desktop or
-Claude Code starts it, and on the server, where the assistant on my portfolio
-reaches it over HTTPS. It always reads as `hotel_mcp`: locally from the
+Claude Code starts it, and on the server, where claude.ai, Claude Desktop and
+Claude Code reach it over HTTPS with a login and the assistant on my
+portfolio with a token. It always reads as `hotel_mcp`: locally from the
 database of step 6 or through an SSH tunnel, on the server over the Docker
 network.
 
@@ -404,37 +406,100 @@ The same token goes to the backend of my portfolio as `NINA_MCP_TOKEN`, see
 through the MCP connector of the Claude API and offers Claude only
 `call_statistics` and `check_availability`.
 
-**Claude Code over HTTPS.** Claude Code can use the server on the VPS
-directly, with the token and without the SSH tunnel. In PowerShell, read the
-token into a variable without printing it, add the server and delete the
-variable again (`vps` is the host from your SSH config, as for the tunnel):
+**Login with OAuth.** claude.ai, Claude Desktop and Claude Code connect to the
+server with a login instead of the token. It needs a second database role, a
+password hash and two more locations in Nginx. Do all of this before the
+merge: `deploy.sh` stops as long as `sql/014_mcp_oauth.sql` is missing from
+`sql_applied`, and the container does not start without the hash.
+
+On your computer, choose a password of at least 12 characters, keep it in a
+password manager and turn it into a hash. `passwords.py` needs nothing but
+Python itself; it asks for the password twice without showing it and prints
+one line for `.env`. Then copy the migration to the server:
 
 ```powershell
-$t = (ssh vps "grep '^MCP_API_TOKEN=' /opt/voice-agent/.env").Split('=', 2)[1]
-claude mcp add --transport http --scope user hotel-elmblick-vps https://elmblick.example.com/mcp --header "Authorization: Bearer $t"
-Remove-Variable t
+python mcp_server\passwords.py
+scp sql/014_mcp_oauth.sql vps:~/014_mcp_oauth.sql
 ```
 
-Claude Code stores the token in plain text in `~/.claude.json`, so that file
-must stay on your computer. When Claude Code came only with the Claude desktop
-app, `claude` is not on the path; the program lies below
-`%LOCALAPPDATA%\Claude-Data\`, and `& $claude` takes the place of `claude`
-in the commands above:
+On the server, create a password for the role, run the migration as in step 2
+and paste it twice at `\password`, then add the line from `passwords.py`.
+`read` takes the line after the command, so the hash does not end up in the
+shell history:
+
+```bash
+cd /opt/voice-agent
+( umask 077; echo "MCP_AUTH_DB_PASSWORD=$(openssl rand -hex 24)" >> .env )
+grep '^MCP_AUTH_DB_PASSWORD=' .env
+sudo docker compose cp ~/014_mcp_oauth.sql postgres:/tmp/014_mcp_oauth.sql
+sudo docker compose exec postgres psql -U n8n -d hotel -v ON_ERROR_STOP=1 -f /tmp/014_mcp_oauth.sql
+echo sql/014_mcp_oauth.sql >> sql_applied
+( umask 077; read -rp "Line: " l; echo "$l" >> .env )
+```
+
+At the end, psql lists the five tables of `mcp_auth`, each with
+`hotel_mcp_auth=ard`: SELECT, INSERT and DELETE, no UPDATE.
+
+In Nginx, the line `limit_req_zone` goes at the top of the site, outside the
+`server` block, and the location with the OAuth addresses right after
+`location = /mcp`, both from `server/nginx-elmblick.conf`. As before, never
+copy the whole file over the one on the server. Edit a copy of the live file,
+compare the two and only then replace it:
+
+```bash
+sudo cp /etc/nginx/sites-available/elmblick ~/elmblick.bak
+diff /etc/nginx/sites-available/elmblick ~/elmblick.new
+sudo cp ~/elmblick.new /etc/nginx/sites-available/elmblick
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+The server takes its public address from `MCP_PUBLIC_URL`, by default
+`https://elmblick.benjaminblarr.de`; set it in `compose.yaml` for your own
+host. After the deploy, the server describes its login, `/mcp` without a token
+points to it, and the login page alone answers `400`:
+
+```bash
+curl -s https://elmblick.example.com/.well-known/oauth-authorization-server
+curl -s -D - -o /dev/null -X POST https://elmblick.example.com/mcp
+curl -s -o /dev/null -w '%{http_code}\n' https://elmblick.example.com/oauth/login
+```
+
+The second command shows `401` and a header `www-authenticate` with
+`resource_metadata`, which leads Claude to the login.
+
+**Connecting claude.ai and Claude Desktop.** In claude.ai, open Settings,
+then Connectors, and add a custom connector with the address of `/mcp`.
+claude.ai recognises OAuth and registers itself, so the fields for a client ID
+stay empty. **Connect** opens the login page; it names the client that asks
+and the host it returns to. Enter the password only if you have just started
+the connection yourself. The connector then works in Claude Desktop as well.
+
+**Connecting Claude Code.** Claude Code can take over the connectors of
+claude.ai when it is signed in with the same account, but a new connector did
+not show up there right away. Its own entry works straight away:
+
+```powershell
+claude mcp add --transport http --scope user hotel-elmblick-vps https://elmblick.example.com/mcp
+```
+
+`claude mcp list` then reports that it needs a login. In a session, `/mcp`
+lists the server, and **Authenticate** opens the same login page in the
+browser. When Claude Code came only with the Claude desktop app, `claude` is
+not on the path; the program lies below `%LOCALAPPDATA%\Claude-Data\`, and
+`& $claude` takes the place of `claude` in the commands above:
 
 ```powershell
 $claude = (Get-ChildItem "$env:LOCALAPPDATA\Claude-Data\claude_*\claude-code\*\*\claude.exe" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName
 & $claude mcp list
 ```
 
-Keep only one of the two entries, over stdio through the tunnel or over
-HTTPS, or Claude sees every tool twice. This removes the one over stdio:
+Keep only one way to the server in Claude Code: the entry over stdio, your own
+entry over HTTPS or the connector from claude.ai, or Claude sees every tool
+twice. This removes the one over stdio:
 
 ```powershell
 claude mcp remove hotel-elmblick --scope user
 ```
-
-Claude Desktop itself connects to a remote server with a login only through
-OAuth, which is the next step on the roadmap.
 
 ---
 
@@ -530,12 +595,15 @@ Voice-Agent-Hotel/
 │   ├── architecture-dark.svg
 │   ├── architecture.archify.json   # Diagram source, built with archify
 │   └── team-area-*.webp            # Screenshots of the team area with invented requests
-├── mcp_server/                     # Read-only MCP server for Claude Desktop, Claude Code and the portfolio
+├── mcp_server/                     # Read-only MCP server for claude.ai, Claude Desktop, Claude Code and the portfolio
 │   ├── server.py                   # Tools call_statistics, list_calls, open_requests, check_availability
-│   ├── http_app.py                 # The same tools over Streamable HTTP, behind a bearer token
+│   ├── http_app.py                 # The same tools over Streamable HTTP, behind OAuth or a bearer token
+│   ├── oauth.py                    # OAuth provider: clients, codes and tokens as hashes in PostgreSQL
+│   ├── login.py                    # The login page of the OAuth sign-in, with a lock after wrong passwords
+│   ├── passwords.py                # scrypt hash of the login password, also as a small command line tool
 │   ├── db.py                       # Connection as hotel_mcp, read-only
 │   ├── Dockerfile                  # Container for the server, runs Uvicorn as a non-root user
-│   └── tests/                      # Every tool through a real MCP client, the HTTP app with Uvicorn
+│   └── tests/                      # Every tool through a real MCP client, the HTTP app and the OAuth login
 ├── n8n/
 │   ├── elmblick_anruf_auswertung.json # Workflow export: post-call webhook → HMAC check → Insert → Respond
 │   ├── elmblick_aufraeumen.json    # Workflow export: every night at 03:15 → alte_daten_loeschen()
@@ -547,7 +615,7 @@ Voice-Agent-Hotel/
 ├── server/
 │   ├── compose.yaml                # n8n, PostgreSQL, the team area API and the MCP server, PostgreSQL also on 127.0.0.1:15432
 │   ├── nginx-n8n.conf              # Only /webhook/ is public
-│   ├── nginx-elmblick.conf         # React app, only /api/ goes to Django and /mcp to the MCP server
+│   ├── nginx-elmblick.conf         # React app, only /api/ goes to Django, /mcp and its login to the MCP server
 │   └── .env.example                # Required secrets, without values
 ├── sql/
 │   ├── 001_hotel_database.sql      # Database, role and table for callback requests
@@ -562,7 +630,8 @@ Voice-Agent-Hotel/
 │   ├── 010_team_role.sql           # Stage 5: role hotel_team, reads requests and calls, changes only the status
 │   ├── 011_team_database.sql       # Stage 5: Django's own database team, each role connects only to its database
 │   ├── 012_mcp_role.sql            # Stage 7: role hotel_mcp, reads selected columns, no personal data
-│   └── 013_web_role.sql            # Stage 6: role hotel_web, reads rooms and prices, records requests it cannot read
+│   ├── 013_web_role.sql            # Stage 6: role hotel_web, reads rooms and prices, records requests it cannot read
+│   └── 014_mcp_oauth.sql           # Stage 8: role hotel_mcp_auth and the tables of the OAuth sign-in
 ├── tests/
 │   ├── 01_availability.sql         # verfuegbarkeit() against the demo stays
 │   ├── 02_double_booking.sql       # Overlapping stays are refused
@@ -572,7 +641,8 @@ Voice-Agent-Hotel/
 │   ├── 06_team_role.sql            # What hotel_team may and may not do
 │   ├── 07_team_database.sql        # Each role connects only to the database it needs
 │   ├── 08_mcp_role.sql             # What hotel_mcp may read and that it sees no personal data
-│   └── 09_web_role.sql             # What hotel_web may do and that it cannot read a request
+│   ├── 09_web_role.sql             # What hotel_web may do and that it cannot read a request
+│   └── 10_mcp_oauth.sql            # hotel_mcp_auth reaches only its own schema and changes no row
 └── web/                            # Team area: React app with TypeScript, Vite and Tailwind CSS
     └── src/
         ├── components/             # Pages, lists and cards, with tests next to them

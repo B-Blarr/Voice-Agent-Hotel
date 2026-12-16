@@ -16,8 +16,8 @@ API that may change nothing but the status of a request. Guests who would
 rather type find the same rooms and prices on the hotel website, which checks
 free rooms against the same database and sends its requests to the same team.
 An MCP server lets Claude answer questions about Nina's calls without ever
-seeing a name: on my computer, and behind a token on the server for the
-assistant on my portfolio.
+seeing a name: in claude.ai, Claude Desktop and Claude Code after a login with
+OAuth, and behind a token for the assistant on my portfolio.
 
 > **Status:** Nina is live under a German local number (05352, Schöningen),
 > listed with a call button on the hotel website. She checks free rooms,
@@ -26,8 +26,9 @@ assistant on my portfolio.
 > the database after 30 days. The team area for the hotel staff is live at
 > `elmblick.benjaminblarr.de/team`, behind a login, and the hotel website at
 > `elmblick.benjaminblarr.de`. The MCP server runs at
-> `elmblick.benjaminblarr.de/mcp` behind a token, and the assistant on my
-> portfolio uses it for live figures about Nina.
+> `elmblick.benjaminblarr.de/mcp`: I connect claude.ai, Claude Desktop and
+> Claude Code to it with an OAuth login, and the assistant on my portfolio
+> uses it with a token for live figures about Nina.
 
 ---
 
@@ -36,12 +37,13 @@ assistant on my portfolio.
 <a href="docs/architecture-light.svg">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/architecture-dark.svg">
-  <img alt="Architecture: a caller reaches Nina on ElevenLabs through a Telnyx SIP trunk, by phone or through the call button on the hotel website, and tests run in the browser. Her webhook tools and the signed post-call webhook reach Nginx on a Hostinger VPS, which passes only /webhook/ on to n8n. The n8n workflows work on PostgreSQL as the role hotel_app and email new requests and a weekly report to the team through Gmail. I reach the n8n editor through an SSH tunnel. Website guests and the hotel team use the same React app, which Nginx serves as static files, and Nginx passes only /api/ on to the Django API. The API works on PostgreSQL as hotel_team for the team area and as hotel_web for the website, keeps its users and sessions as team_django, and hands new website requests to n8n. On my computer, Claude Desktop and Claude Code talk over stdio to the MCP server, which reads PostgreSQL through an SSH tunnel as hotel_mcp. On the VPS the same server runs in its own container, which Nginx reaches under /mcp; it answers only with a bearer token and reads PostgreSQL as hotel_mcp over the Docker network. The Claude API calls it there for the assistant on my portfolio. The API and the React app in the browser report errors to Sentry in the EU." src="docs/architecture-light.svg">
+  <img alt="Architecture: a caller reaches Nina on ElevenLabs through a Telnyx SIP trunk, by phone or through the call button on the hotel website, and tests run in the browser. Her webhook tools and the signed post-call webhook reach Nginx on a Hostinger VPS, which passes only /webhook/ on to n8n. The n8n workflows work on PostgreSQL as the role hotel_app and email new requests and a weekly report to the team through Gmail. I reach the n8n editor through an SSH tunnel. Website guests and the hotel team use the same React app, which Nginx serves as static files, and Nginx passes only /api/ on to the Django API. The API works on PostgreSQL as hotel_team for the team area and as hotel_web for the website, keeps its users and sessions as team_django, and hands new website requests to n8n. On my computer, Claude Desktop and Claude Code talk over stdio to the MCP server, which reads PostgreSQL through an SSH tunnel as hotel_mcp. On the VPS the same server runs in its own container, which Nginx reaches under /mcp; it answers only with a token and reads PostgreSQL as hotel_mcp over the Docker network. claude.ai, Claude Desktop and Claude Code get their token through an OAuth login there, and the Claude API calls it with a fixed token for the assistant on my portfolio. The API and the React app in the browser report errors to Sentry in the EU." src="docs/architecture-light.svg">
 </picture>
 </a>
 
 Green: a call and its tool calls. Red dashed: protected access to the server
-(TLS, key, HMAC, session, SSH tunnel, token). Purple dashed: error reports.
+(TLS, key, HMAC, session, SSH tunnel, OAuth, token). Purple dashed: error
+reports.
 
 ---
 
@@ -64,8 +66,9 @@ Green: a call and its tool calls. Red dashed: protected access to the server
 - **An MCP server that cannot leak names.** Claude reads Nina's calls and the
   open requests through four read-only tools. The database role behind them
   may read numbers, dates and statuses column by column, but no personal data.
-  On the server it answers only with a token, and the assistant on my
-  portfolio may use just two of the tools ([MCP server](#mcp-server)).
+  On the server it answers only after a login with OAuth or with the token of
+  the assistant on my portfolio, which may use just two of the tools
+  ([MCP server](#mcp-server)).
 - **A model choice backed by measurements.** Three models, seven agent tests,
   five runs each ([Model choice](#model-choice)).
 
@@ -83,7 +86,7 @@ Green: a call and its tool calls. Red dashed: protected access to the server
 | React + TypeScript       | Team area and hotel website, built with Vite, React Router and Tailwind CSS |
 | Docker Compose, Nginx    | Containers and reverse proxy on a Hostinger VPS, TLS from Let's Encrypt |
 | Sentry (EU)              | Error reports from the API and the React app                    |
-| MCP Python SDK, Uvicorn  | Read-only MCP server: over stdio for Claude Desktop and Claude Code, over Streamable HTTP for the portfolio assistant |
+| MCP Python SDK, Uvicorn  | MCP server with read-only tools: over stdio on my computer, over Streamable HTTP with an OAuth login for claude.ai, Claude Desktop and Claude Code and with a token for the portfolio assistant |
 | GitHub Actions           | Migrations, SQL, API and web tests, secret scan, deployment     |
 | pytest, Vitest           | Tests of the API and of the React app                           |
 
@@ -231,8 +234,8 @@ from a phone call.
 
 ## MCP server
 
-Nina answers guests, the MCP server answers me. In Claude Desktop or Claude
-Code I can ask "How did Nina's calls go this week, and what is still open?",
+Nina answers guests, the MCP server answers me. In claude.ai, Claude Desktop
+or Claude Code I can ask "How did Nina's calls go this week, and what is still open?",
 and Claude picks the tools it needs from `mcp_server/`:
 
 - `call_statistics`: calls, minutes, cost, ratings and what the calls led to
@@ -255,17 +258,26 @@ and numbers in its team area; this server is for numbers and trends.
 
 **On the server.** The same tools run in their own container on the VPS, as
 Streamable HTTP under `elmblick.benjaminblarr.de/mcp`. Nginx passes on exactly
-this path. Every request without the right bearer token gets `401`, and the
-SDK refuses any other host name. The container reaches PostgreSQL over the
+this path and the addresses of the login. Every request without a valid
+token gets `401`, and the SDK refuses any other host name. The container reaches PostgreSQL over the
 Docker network as `hotel_mcp`, so it needs no tunnel. The assistant on my
 portfolio calls it through the MCP connector of the Claude API: when a
 visitor asks about Nina, Claude may use `call_statistics` and
 `check_availability` and answers with live figures, for example how many
 calls Nina had this week or whether a room is free next weekend. The other
 two tools stay off for visitors, because the open requests show the travel
-dates of real requests from the website. Claude Desktop and claude.ai expect
-OAuth for a remote server that asks for a login, which is the next step on the
-[roadmap](#roadmap).
+dates of real requests from the website.
+
+**Login with OAuth.** claude.ai, Claude Desktop and Claude Code connect to the
+same address as a custom connector. The `401` names the server's sign-in, so
+Claude finds it on its own, registers itself (Dynamic Client Registration) and
+opens a login page on `elmblick.benjaminblarr.de`. After my password it gets a
+token, renews it on its own and sees all four tools and the weekly review. The
+SDK provides the OAuth endpoints and checks PKCE; `oauth.py` keeps clients,
+codes and tokens in PostgreSQL, and `login.py` is the login page. There is
+exactly one login, mine: the hotel team keeps its team area, and visitors of my
+portfolio never see this page. A connector added in claude.ai is available in
+Claude Desktop too, with the same login.
 
 ---
 
@@ -310,7 +322,8 @@ other.
 - **Only what is needed is public.** On the n8n subdomain, Nginx passes only
   `/webhook/` on and answers everything else with `404`, the editor included,
   which is reached through an SSH tunnel. On the elmblick subdomain it serves
-  the React app and passes only `/api/` and `/mcp` on. Docker publishes n8n,
+  the React app and passes only `/api/`, `/mcp` and the addresses of its
+  login on. Docker publishes n8n,
   the API and the MCP server on `127.0.0.1` alone, because Docker's own
   firewall rules would otherwise bypass `ufw`. PostgreSQL is published on
   `127.0.0.1` too, only for the SSH tunnel of the MCP server on my computer.
@@ -324,13 +337,21 @@ other.
   read selected columns and change nothing. Each role connects only to the
   database it needs. A stolen webhook key allows checking availability and adding
   requests; it can neither read stored requests nor change anything.
-- **A token in front of the MCP server.** On the server, the MCP server starts
-  only with a token of at least 32 characters, created there with
-  `openssl rand -hex 32` and handed to nothing but the backend of my portfolio.
-  It compares the token in constant time and answers every other request with
-  `401`. The SDK accepts only the host name `elmblick.benjaminblarr.de`, which
-  blocks DNS rebinding. Even with the token, the tools read through
-  `hotel_mcp` and see no personal data.
+- **A login in front of the MCP server.** Every request needs a token. The
+  backend of my portfolio has a fixed one of at least 32 characters, created
+  with `openssl rand -hex 32` and compared in constant time. Everything else
+  gets a token only through the OAuth login, which knows one password, kept
+  on the server only as a scrypt hash. After five wrong passwords from one
+  address, or twenty in total, the login stays locked for 15 minutes, and
+  Nginx allows twenty requests a minute per address on its addresses. Clients
+  may register only with Claude's own return addresses (claude.ai, and
+  `localhost` for Claude Code), and PKCE is required. Codes and tokens are
+  stored only as SHA-256 hashes, by `hotel_mcp_auth`, a role that reaches
+  nothing but its own schema and can change no row. An access token lasts an
+  hour; a refresh token lasts 30 days and is replaced on every use, and using
+  an old one again ends the whole connection. The SDK accepts only the host
+  name `elmblick.benjaminblarr.de`, which blocks DNS rebinding. Even with a
+  token, the tools read through `hotel_mcp` and see no personal data.
 - **Authenticated webhooks.** The webhook tools send a shared key in a header, stored
   in ElevenLabs as a secret the LLM never sees. ElevenLabs cannot send a header
   after a call, so it signs the post-call webhook instead (HMAC-SHA256 over
@@ -386,7 +407,12 @@ Every push to `main` and every pull request runs
   database as `hotel_mcp`, and checks that no answer contains a name, a phone
   number or a wish. A second suite starts the HTTP app with Uvicorn: without a
   token or with a wrong one it answers `401`, with the right one it lists the
-  four tools, and it refuses a foreign host name and a token that is too short
+  four tools, and it refuses a foreign host name and a token that is too short.
+  The whole OAuth login runs against the database too: registration, login,
+  code with PKCE, tools and a renewed token, as well as foreign return
+  addresses, a wrong verifier, a code or login used twice, the lock after wrong
+  passwords, also for a burst of guesses, a reused refresh token that ends the
+  connection and that only hashes are stored
 - **Web:** ESLint, Prettier, Vitest with Testing Library and the production
   build with the type check. Component tests find buttons by role and label,
   the way a person or a screen reader does. The website tests replace the API
@@ -406,6 +432,7 @@ Every push to `main` and every pull request runs
 | `07_team_database.sql` | Each role connects only to the database it needs, and Django owns only its own database `team` |
 | `08_mcp_role.sql` | `hotel_mcp` may read numbers, dates and statuses but no names, phone numbers, wishes or call titles, `SELECT *` fails, and nothing can be changed |
 | `09_web_role.sql` | `hotel_web` may read rooms and prices and record requests, which arrive as open, but may not read a request, set a status or change anything |
+| `10_mcp_oauth.sql` | `hotel_mcp_auth` may read, add and delete in `mcp_auth` but change no row, reads no hotel table and has at most five connections, and no other role sees the schema |
 
 After a merge, two more jobs roll out the React app and the API
 ([docs/SETUP.md](docs/SETUP.md#8-continuous-deployment)). The agent itself is
@@ -477,10 +504,10 @@ the LLM; voice and telephony are the larger part.
    React app, with rooms and prices from the same database Nina uses
 7. **MCP server** (done): read-only tools, so Claude can answer questions
    about Nina's calls and requests
-8. **MCP server on the server** (done for the portfolio): reachable over
-   HTTPS behind a token, so the assistant on my portfolio answers questions
-   about Nina with live figures. Next: a login with OAuth, so Claude Desktop
-   and claude.ai can connect to it as well
+8. **MCP server on the server** (done): reachable over HTTPS, with a token
+   for the assistant on my portfolio, which answers questions about Nina with
+   live figures, and with an OAuth login for claude.ai, Claude Desktop and
+   Claude Code
 
 ---
 

@@ -220,11 +220,13 @@ the server:
 - **Deploy API** sends the tested commit to `deploy/deploy.sh`, the forced
   command of its key. The script accepts only commits that are on `main` at
   GitHub and ahead of the deployed one. It moves the clone forward, replaces
-  `compose.yaml`, rebuilds the container and runs `migrate`. It stops when a
-  file from `sql/` has not been run on the server yet.
+  `compose.yaml`, rebuilds the API container, runs `migrate` and rebuilds the
+  MCP server of step 9. It stops when a file from `sql/` has not been run on
+  the server yet. Afterwards the job checks from outside that the API answers
+  `403` and the MCP server `401`, both as JSON.
 
 Docker needs root, and a runner cannot type a password. `deploy/sudoers`
-allows exactly the three `docker compose` commands of the script without one,
+allows exactly the four `docker compose` commands of the script without one,
 word for word.
 
 On Windows, create one key per job and press Enter twice for no passphrase:
@@ -288,9 +290,11 @@ Three things stay manual:
 
 ### 9. MCP server
 
-The MCP server in `mcp_server/` runs on your computer and is started by Claude
-Desktop or Claude Code. It reads as `hotel_mcp`, either from the local
-database of step 6 or through an SSH tunnel from the server.
+The MCP server in `mcp_server/` runs on your computer, where Claude Desktop or
+Claude Code starts it, and on the server, where the assistant on my portfolio
+reaches it over HTTPS. It always reads as `hotel_mcp`: locally from the
+database of step 6 or through an SSH tunnel, on the server over the Docker
+network.
 
 **Locally.** Create the role in the local database, set up the server and run
 its tests (PowerShell, from the repository root):
@@ -352,6 +356,53 @@ ssh -N -L 15433:127.0.0.1:15432 vps
 Port 15433 on your computer then leads to the database on the server. It is
 not 15432, because the local database of step 6 already listens there. When
 the tunnel is closed, the tools answer that the database cannot be reached.
+
+**On the server.** `http_app.py` serves the same tools as Streamable HTTP
+behind a bearer token, in the container `mcp` of `server/compose.yaml`. It
+listens on `127.0.0.1:8004` and reaches PostgreSQL over the Docker network.
+After `sql/012_mcp_role.sql` from above, add its password and a new token to
+`.env` without printing them:
+
+```bash
+cd /opt/voice-agent
+( umask 077; { echo "MCP_DB_PASSWORD=<password of hotel_mcp>"; \
+  echo "MCP_API_TOKEN=$(openssl rand -hex 32)"; } >> .env )
+```
+
+The server refuses to start with a token shorter than 32 characters.
+`MCP_ALLOWED_HOSTS` in `compose.yaml` holds the host name the server accepts;
+change it to yours.
+
+Install `deploy/deploy.sh` and `deploy/sudoers` again as in step 8, they
+contain the line that rebuilds the container. Then add the block
+`location = /mcp` from `server/nginx-elmblick.conf` to the site on the
+server. **Do not copy the whole file over it:** certbot wrote the HTTPS part
+into the file on the server, and a copy from the repository would delete it.
+Back the file up, insert only the block into the `server` block with the
+other `location` blocks, then test and reload:
+
+```bash
+sudo cp /etc/nginx/sites-available/elmblick ~/elmblick.bak
+sudo nano /etc/nginx/sites-available/elmblick
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+The next deploy builds and starts the container, or by hand:
+`sudo docker compose up -d --build mcp`. Then check it from outside. Without
+the token it answers `401`, with the token it lists the four tools:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' -X POST https://elmblick.example.com/mcp
+curl -s https://elmblick.example.com/mcp \
+  -H "Authorization: Bearer $(grep '^MCP_API_TOKEN=' /opt/voice-agent/.env | cut -d= -f2)" \
+  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+The same token goes to the backend of my portfolio as `NINA_MCP_TOKEN`, see
+[Coderr-Backend](https://github.com/B-Blarr/Coderr-Backend). It sends the token
+through the MCP connector of the Claude API and offers Claude only
+`call_statistics` and `check_availability`.
 
 ---
 
@@ -439,7 +490,7 @@ Voice-Agent-Hotel/
 │   └── team_app/                   # Booking requests, callbacks and calls, only the status can change
 ├── deploy/
 │   ├── deploy.sh                   # Forced command of the API deploy key
-│   └── sudoers                     # The three docker compose commands it may run as root
+│   └── sudoers                     # The four docker compose commands it may run as root
 ├── dev/                            # Local PostgreSQL with invented requests and calls for development
 ├── docs/
 │   ├── SETUP.md                    # This file
@@ -447,10 +498,12 @@ Voice-Agent-Hotel/
 │   ├── architecture-dark.svg
 │   ├── architecture.archify.json   # Diagram source, built with archify
 │   └── team-area-*.webp            # Screenshots of the team area with invented requests
-├── mcp_server/                     # Read-only MCP server for Claude Desktop and Claude Code
+├── mcp_server/                     # Read-only MCP server for Claude Desktop, Claude Code and the portfolio
 │   ├── server.py                   # Tools call_statistics, list_calls, open_requests, check_availability
+│   ├── http_app.py                 # The same tools over Streamable HTTP, behind a bearer token
 │   ├── db.py                       # Connection as hotel_mcp, read-only
-│   └── tests/                      # Every tool through a real MCP client
+│   ├── Dockerfile                  # Container for the server, runs Uvicorn as a non-root user
+│   └── tests/                      # Every tool through a real MCP client, the HTTP app with Uvicorn
 ├── n8n/
 │   ├── elmblick_anruf_auswertung.json # Workflow export: post-call webhook → HMAC check → Insert → Respond
 │   ├── elmblick_aufraeumen.json    # Workflow export: every night at 03:15 → alte_daten_loeschen()
@@ -460,9 +513,9 @@ Voice-Agent-Hotel/
 │   ├── elmblick_website_anfrage.json # Workflow export: request from the website (Django) → Email
 │   └── elmblick_wochenbericht.json # Workflow export: every Monday at 07:40 → last 7 days → Email
 ├── server/
-│   ├── compose.yaml                # n8n, PostgreSQL and the team area API, PostgreSQL also on 127.0.0.1:15432
+│   ├── compose.yaml                # n8n, PostgreSQL, the team area API and the MCP server, PostgreSQL also on 127.0.0.1:15432
 │   ├── nginx-n8n.conf              # Only /webhook/ is public
-│   ├── nginx-elmblick.conf         # React app, only /api/ goes to Django
+│   ├── nginx-elmblick.conf         # React app, only /api/ goes to Django and /mcp to the MCP server
 │   └── .env.example                # Required secrets, without values
 ├── sql/
 │   ├── 001_hotel_database.sql      # Database, role and table for callback requests

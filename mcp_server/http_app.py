@@ -36,7 +36,9 @@ def required_password_hash() -> str:
     """Read the hash of the login password, and refuse to start without one."""
     password_hash = os.getenv("MCP_LOGIN_PASSWORD_HASH", "")
     if not password_hash.startswith("scrypt:"):
-        raise RuntimeError("MCP_LOGIN_PASSWORD_HASH must be set, create it with: python login.py")
+        raise RuntimeError(
+            "MCP_LOGIN_PASSWORD_HASH must be set, create it with: python passwords.py"
+        )
     return password_hash
 
 

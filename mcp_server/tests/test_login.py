@@ -19,15 +19,9 @@ from pydantic import AnyUrl
 from starlette.applications import Starlette
 
 import login
-from login import (
-    LOGIN_PATH,
-    MAX_FAILURES,
-    MAX_TOTAL_FAILURES,
-    hash_password,
-    login_routes,
-    verify_password,
-)
+from login import LOGIN_PATH, MAX_FAILURES, MAX_TOTAL_FAILURES, login_routes
 from oauth import CLAUDE_CALLBACK, HotelOAuthProvider
+from passwords import hash_password, verify_password
 
 PASSWORD = "richtiges-passwort"
 PASSWORD_HASH = hash_password(PASSWORD)

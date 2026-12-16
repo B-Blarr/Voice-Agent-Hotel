@@ -22,8 +22,8 @@ import pytest
 import uvicorn
 
 from http_app import create_app, required_password_hash, required_token
-from login import hash_password
 from oauth import CLAUDE_CALLBACK
+from passwords import hash_password
 
 TOKEN = "t" * 40
 HOST = "elmblick.example"

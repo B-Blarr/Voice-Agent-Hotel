@@ -3,19 +3,11 @@
 Claude sends the browser here with a one-time request reference. The page names the
 client and the host it returns to, asks for the password and hands the request to
 the provider, which then redirects to Claude with an authorization code. The password
-is stored only as a scrypt hash in MCP_LOGIN_PASSWORD_HASH.
-
-Create the hash without the password ever appearing on screen or in a history:
-    python login.py
+is stored only as a scrypt hash in MCP_LOGIN_PASSWORD_HASH (passwords.py).
 """
 
 import asyncio
-import base64
-import getpass
-import hashlib
-import hmac
 import html
-import secrets
 import time
 from collections import deque
 
@@ -24,11 +16,9 @@ from starlette.responses import HTMLResponse, RedirectResponse, Response
 from starlette.routing import Route
 
 from oauth import HotelOAuthProvider
+from passwords import verify_password
 
 LOGIN_PATH = "/oauth/login"
-
-# scrypt with 16 MiB of memory per attempt, which the 128 MB container affords.
-SCRYPT_N, SCRYPT_R, SCRYPT_P = 2**14, 8, 1
 
 # Within LOCK_SECONDS an address gets MAX_FAILURES wrong passwords, all addresses
 # together MAX_TOTAL_FAILURES. Only one person signs in, so both can be strict.
@@ -43,33 +33,6 @@ HEADERS = {
         "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"
     ),
 }
-
-
-def _scrypt(password: str, salt: bytes) -> bytes:
-    return hashlib.scrypt(
-        password.encode(), salt=salt, n=SCRYPT_N, r=SCRYPT_R, p=SCRYPT_P, dklen=32
-    )
-
-
-def hash_password(password: str) -> str:
-    """Hash a password with a random salt, as scrypt:salt:key.
-
-    Colons instead of dollar signs, because Docker Compose would read $ in .env as a variable.
-    """
-    salt = secrets.token_bytes(16)
-    encode = base64.urlsafe_b64encode
-    return f"scrypt:{encode(salt).decode()}:{encode(_scrypt(password, salt)).decode()}"
-
-
-def verify_password(password: str, stored: str) -> bool:
-    """Check a password against the stored hash; a broken hash never matches."""
-    try:
-        scheme, salt, key = stored.split(":")
-        expected = base64.urlsafe_b64decode(key)
-        actual = _scrypt(password, base64.urlsafe_b64decode(salt))
-    except ValueError:
-        return False
-    return scheme == "scrypt" and hmac.compare_digest(actual, expected)
 
 
 class FailureLock:
@@ -192,12 +155,3 @@ def login_routes(provider: HotelOAuthProvider, password_hash: str) -> list[Route
         Route(LOGIN_PATH, show, methods=["GET"]),
         Route(LOGIN_PATH, submit, methods=["POST"]),
     ]
-
-
-if __name__ == "__main__":
-    first = getpass.getpass("Passwort: ")
-    if len(first) < 12:
-        raise SystemExit("Bitte mindestens 12 Zeichen.")
-    if getpass.getpass("Noch einmal: ") != first:
-        raise SystemExit("Die beiden Eingaben stimmen nicht überein.")
-    print(f"MCP_LOGIN_PASSWORD_HASH={hash_password(first)}")

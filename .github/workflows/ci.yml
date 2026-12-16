@@ -394,3 +394,7 @@ jobs:
           answer=$(curl -sS --retry 5 --retry-delay 3 -o /dev/null -w '%{http_code} %{content_type}' -X POST https://elmblick.benjaminblarr.de/mcp)
           echo "/mcp: $answer"
           echo "$answer" | grep -q '^401 application/json'
+          # The OAuth sign-in of the MCP server describes itself as JSON.
+          answer=$(curl -sS --retry 5 --retry-delay 3 -o /dev/null -w '%{http_code} %{content_type}' https://elmblick.benjaminblarr.de/.well-known/oauth-authorization-server)
+          echo "OAuth metadata: $answer"
+          echo "$answer" | grep -q '^200 application/json'

@@ -194,6 +194,7 @@ jobs:
       MCP_DB_HOST: localhost
       MCP_DB_PORT: 5432
       MCP_DB_PASSWORD: ci
+      MCP_AUTH_DB_PASSWORD: ci
       TEST_DB_SUPERUSER: n8n
       TEST_DB_SUPERUSER_PASSWORD: ci
 

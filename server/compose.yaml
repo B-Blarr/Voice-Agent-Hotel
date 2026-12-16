@@ -87,8 +87,9 @@ services:
     mem_limit: 256m
 
   mcp:
-    # The MCP server over HTTP for the assistant on the portfolio, in the same
-    # profile as the team area. Nginx passes /mcp on to it.
+    # The MCP server over HTTP for the assistant on the portfolio and, through
+    # OAuth, for Claude Desktop and claude.ai. Same profile as the team area.
+    # Nginx passes /mcp, the OAuth endpoints and the login page on to it.
     profiles: ["team"]
     build: ./repo/mcp_server
     restart: unless-stopped
@@ -104,6 +105,10 @@ services:
       MCP_DB_PASSWORD: ${MCP_DB_PASSWORD:-}
       # Without a token of at least 32 characters the server does not start.
       MCP_API_TOKEN: ${MCP_API_TOKEN:-}
+      # The OAuth sign-in: the password of hotel_mcp_auth from sql/014_mcp_oauth.sql
+      # and the hash of the login password from "python login.py".
+      MCP_AUTH_DB_PASSWORD: ${MCP_AUTH_DB_PASSWORD:-}
+      MCP_LOGIN_PASSWORD_HASH: ${MCP_LOGIN_PASSWORD_HASH:-}
       MCP_ALLOWED_HOSTS: elmblick.benjaminblarr.de
       TZ: Europe/Berlin
     mem_limit: 128m

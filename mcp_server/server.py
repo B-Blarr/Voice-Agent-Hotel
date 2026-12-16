@@ -15,17 +15,13 @@ from pydantic import BaseModel, Field
 
 from db import DatabaseUnavailable, fetch_all
 
-server = MCPServer(
-    name="hotel-elmblick",
-    title="Hotel Elmblick",
-    instructions=(
-        "Read-only access to the calls of Nina, the AI receptionist of the fictional Hotel "
-        "Elmblick, to the open booking and callback requests and to room availability. "
-        "Values such as 'buchungsanfrage' or 'offen' are German because they come from the "
-        "hotel's database. Names, phone numbers, wishes and the concern of a callback are left "
-        "out on purpose: the hotel team sees them in its team area, this server is for numbers "
-        "and trends."
-    ),
+INSTRUCTIONS = (
+    "Read-only access to the calls of Nina, the AI receptionist of the fictional Hotel "
+    "Elmblick, to the open booking and callback requests and to room availability. "
+    "Values such as 'buchungsanfrage' or 'offen' are German because they come from the "
+    "hotel's database. Names, phone numbers, wishes and the concern of a callback are left "
+    "out on purpose: the hotel team sees them in its team area, this server is for numbers "
+    "and trends."
 )
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
@@ -103,7 +99,6 @@ def rows(query: LiteralString, params: dict[str, Any] | None = None) -> list[dic
         raise ToolError(str(error)) from error
 
 
-@server.tool(annotations=READ_ONLY)
 def call_statistics(days: Days = 7) -> CallStatistics:
     """Count Nina's calls of the last days: rating, duration, cost and what they led to."""
     [result] = rows(
@@ -128,7 +123,6 @@ def call_statistics(days: Days = 7) -> CallStatistics:
     return CallStatistics(days=days, **result)
 
 
-@server.tool(annotations=READ_ONLY)
 def list_calls(
     days: Days = 7,
     rating: Literal["success", "failure", "unknown"] | None = None,
@@ -155,7 +149,6 @@ def list_calls(
     return [Call(**row) for row in result]
 
 
-@server.tool(annotations=READ_ONLY)
 def open_requests() -> OpenRequests:
     """List the booking requests and callbacks the team has not handled yet, oldest first.
 
@@ -198,7 +191,6 @@ def open_requests() -> OpenRequests:
     )
 
 
-@server.tool(annotations=READ_ONLY)
 def check_availability(
     arrival: date,
     departure: date,
@@ -241,7 +233,6 @@ def check_availability(
     return [RoomOffer(**row) for row in result]
 
 
-@server.prompt(title="Wochenrückblick")
 def weekly_review() -> str:
     """Review Nina's last seven days: calls, failed ratings, costs and what is still open."""
     return (
@@ -251,6 +242,24 @@ def weekly_review() -> str:
         "Nenne die Anfragen und Rückrufe mit der längsten Wartezeit und was dir sonst auffällt. "
         "Antworte auf Deutsch."
     )
+
+
+def build_server(**options: Any) -> MCPServer:
+    """Create the server with every tool and the prompt.
+
+    Locally it runs as it is over stdio. On the VPS http_app.py passes the OAuth
+    sign-in as options, so both share the same tools.
+    """
+    built = MCPServer(
+        name="hotel-elmblick", title="Hotel Elmblick", instructions=INSTRUCTIONS, **options
+    )
+    for tool in (call_statistics, list_calls, open_requests, check_availability):
+        built.tool(annotations=READ_ONLY)(tool)
+    built.prompt(title="Wochenrückblick")(weekly_review)
+    return built
+
+
+server = build_server()
 
 
 if __name__ == "__main__":

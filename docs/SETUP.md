@@ -404,6 +404,38 @@ The same token goes to the backend of my portfolio as `NINA_MCP_TOKEN`, see
 through the MCP connector of the Claude API and offers Claude only
 `call_statistics` and `check_availability`.
 
+**Claude Code over HTTPS.** Claude Code can use the server on the VPS
+directly, with the token and without the SSH tunnel. In PowerShell, read the
+token into a variable without printing it, add the server and delete the
+variable again (`vps` is the host from your SSH config, as for the tunnel):
+
+```powershell
+$t = (ssh vps "grep '^MCP_API_TOKEN=' /opt/voice-agent/.env").Split('=', 2)[1]
+claude mcp add --transport http --scope user hotel-elmblick-vps https://elmblick.example.com/mcp --header "Authorization: Bearer $t"
+Remove-Variable t
+```
+
+Claude Code stores the token in plain text in `~/.claude.json`, so that file
+must stay on your computer. When Claude Code came only with the Claude desktop
+app, `claude` is not on the path; the program lies below
+`%LOCALAPPDATA%\Claude-Data\`, and `& $claude` takes the place of `claude`
+in the commands above:
+
+```powershell
+$claude = (Get-ChildItem "$env:LOCALAPPDATA\Claude-Data\claude_*\claude-code\*\*\claude.exe" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName
+& $claude mcp list
+```
+
+Keep only one of the two entries, over stdio through the tunnel or over
+HTTPS, or Claude sees every tool twice. This removes the one over stdio:
+
+```powershell
+claude mcp remove hotel-elmblick --scope user
+```
+
+Claude Desktop itself connects to a remote server with a login only through
+OAuth, which is the next step on the roadmap.
+
 ---
 
 ## Testing the webhook

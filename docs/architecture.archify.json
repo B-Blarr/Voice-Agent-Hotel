@@ -342,7 +342,7 @@
     {
       "id": "mcp",
       "type": "backend",
-      "label": "MCP server",
+      "label": "MCP server (local)",
       "sublabel": "Python SDK, read only",
       "pos": [
         250,
@@ -356,7 +356,7 @@
     {
       "id": "mcphttp",
       "type": "backend",
-      "label": "MCP server",
+      "label": "MCP server (VPS)",
       "sublabel": "Streamable HTTP, read only",
       "pos": [
         790,
@@ -370,8 +370,8 @@
     {
       "id": "claudeapi",
       "type": "external",
-      "label": "Claude API",
-      "sublabel": "MCP connector",
+      "label": "Portfolio assistant",
+      "sublabel": "Claude API, MCP connector",
       "pos": [
         790,
         900

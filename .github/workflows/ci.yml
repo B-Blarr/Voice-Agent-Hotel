@@ -329,7 +329,7 @@ jobs:
       - name: Upload
         run: |
           rsync -rltv --delete --chmod=D755,F644 ${DRY_RUN:+--dry-run} \
-            -e "ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes" \
+            -e "ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o ConnectTimeout=20 -o ConnectionAttempts=3" \
             dist/ "$SSH_USER@$SSH_HOST:/"
         env:
           DRY_RUN: ${{ vars.DEPLOY_MODE != 'deploy' && 'yes' || '' }}
@@ -375,7 +375,7 @@ jobs:
       # It receives the mode and exactly the commit these checks tested.
       - name: Deploy
         run: |
-          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes \
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o ConnectTimeout=20 -o ConnectionAttempts=3 \
             "$SSH_USER@$SSH_HOST" "$MODE $GITHUB_SHA"
         env:
           MODE: ${{ vars.DEPLOY_MODE == 'deploy' && 'deploy' || 'check' }}

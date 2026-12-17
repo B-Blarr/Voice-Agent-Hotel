@@ -15,7 +15,6 @@ class RoomCategory(models.Model):
     price_single_use = models.DecimalField(
         db_column="preis_alleinnutzung", max_digits=7, decimal_places=2, null=True
     )
-    forest_view_surcharge = models.DecimalField(db_column="aufpreis_waldblick", max_digits=7, decimal_places=2)
     beds = models.SmallIntegerField(db_column="betten")
     extra_bed = models.BooleanField(db_column="zustellbett")
 

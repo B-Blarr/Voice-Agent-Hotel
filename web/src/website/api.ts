@@ -8,7 +8,6 @@ export type RoomCategory = {
   extra_bed: boolean;
   price_per_night: number;
   price_single_use: number | null;
-  forest_view_surcharge: number;
   price_from: number;
 };
 

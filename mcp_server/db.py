@@ -6,7 +6,7 @@ from typing import Any, LiteralString
 
 import psycopg
 from dotenv import load_dotenv
-from psycopg.rows import dict_row
+from psycopg.rows import DictRow, dict_row
 
 # .env for the local database, live.env for the server through the SSH tunnel.
 load_dotenv(Path(__file__).with_name(os.getenv("MCP_ENV_FILE", ".env")))
@@ -27,7 +27,7 @@ def setting(name: str) -> str:
 def fetch_all(query: LiteralString, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     """Run one query in a read-only transaction and return its rows as dictionaries."""
     try:
-        with psycopg.connect(
+        with psycopg.Connection[DictRow].connect(
             host=setting("MCP_DB_HOST"),
             port=int(setting("MCP_DB_PORT")),
             dbname=os.getenv("MCP_DB_NAME", "hotel"),

@@ -21,7 +21,6 @@ class RoomCategorySerializer(serializers.ModelSerializer):
     price_single_use = serializers.DecimalField(
         max_digits=7, decimal_places=2, coerce_to_string=False, allow_null=True
     )
-    forest_view_surcharge = serializers.DecimalField(max_digits=7, decimal_places=2, coerce_to_string=False)
     price_from = serializers.DecimalField(max_digits=7, decimal_places=2, coerce_to_string=False)
 
     class Meta:
@@ -33,7 +32,6 @@ class RoomCategorySerializer(serializers.ModelSerializer):
             "extra_bed",
             "price_per_night",
             "price_single_use",
-            "forest_view_surcharge",
             "price_from",
         ]
 

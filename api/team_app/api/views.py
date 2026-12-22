@@ -1,8 +1,16 @@
-from rest_framework import mixins, viewsets
+from django.db import IntegrityError, transaction
+from rest_framework import mixins, status, viewsets
+from rest_framework.exceptions import APIException
 
-from team_app.models import BookingRequest, Call, Callback
+from team_app.models import BookingRequest, Call, Callback, WakeUpCall
 
-from .serializers import BookingRequestSerializer, CallbackSerializer, CallSerializer
+from .serializers import BookingRequestSerializer, CallbackSerializer, CallSerializer, WakeUpCallSerializer
+
+
+class WakeUpCallExists(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "Für dieses Zimmer gibt es zu dieser Zeit schon einen Weckruf."
+    default_code = "wake_up_call_exists"
 
 
 class StatusFilterMixin:
@@ -10,9 +18,9 @@ class StatusFilterMixin:
 
     def get_queryset(self):
         queryset = super().get_queryset()
-        status = self.request.query_params.get("status")
-        if status:
-            queryset = queryset.filter(status=status)
+        wanted = self.request.query_params.get("status")
+        if wanted:
+            queryset = queryset.filter(status=wanted)
         return queryset
 
 
@@ -40,6 +48,19 @@ class BookingRequestViewSet(StatusUpdateViewSet):
 class CallbackViewSet(StatusUpdateViewSet):
     queryset = Callback.objects.all()
     serializer_class = CallbackSerializer
+
+
+class WakeUpCallViewSet(StatusUpdateViewSet):
+    queryset = WakeUpCall.objects.all()
+    serializer_class = WakeUpCallSerializer
+
+    def perform_update(self, serializer):
+        # Reopening a cancelled call fails if the guest has ordered the same one again.
+        try:
+            with transaction.atomic(using="hotel"):
+                super().perform_update(serializer)
+        except IntegrityError as error:
+            raise WakeUpCallExists from error
 
 
 class CallViewSet(viewsets.ReadOnlyModelViewSet):

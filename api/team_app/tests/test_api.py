@@ -4,7 +4,7 @@ from rest_framework.test import APIClient
 
 pytestmark = pytest.mark.django_db(databases=["default", "hotel"])
 
-ENDPOINTS = ["/api/booking-requests/", "/api/callbacks/", "/api/calls/"]
+ENDPOINTS = ["/api/booking-requests/", "/api/callbacks/", "/api/wake-up-calls/", "/api/calls/"]
 
 
 @pytest.mark.parametrize("url", ENDPOINTS)
@@ -83,10 +83,45 @@ def test_no_create_replace_or_delete(hotel_rows, team_client):
     assert team_client.delete(url).status_code == 405
 
 
+def test_wake_up_calls_come_in_the_order_they_are_due(hotel_rows, team_client):
+    ids = [row["id"] for row in team_client.get("/api/wake-up-calls/?status=offen").json()]
+    assert ids.index(hotel_rows["earlier_wake_up_id"]) < ids.index(hotel_rows["wake_up_id"])
+    assert hotel_rows["cancelled_wake_up_id"] not in ids
+
+
+def test_wake_up_calls_show_whether_the_room_is_occupied(hotel_rows, team_client):
+    occupied = {row["id"]: row["room_occupied"] for row in team_client.get("/api/wake-up-calls/").json()}
+    assert occupied[hotel_rows["wake_up_id"]] is True
+    assert occupied[hotel_rows["earlier_wake_up_id"]] is False
+
+
+def test_wake_up_call_changes_only_its_status(hotel_rows, team_client):
+    url = f"/api/wake-up-calls/{hotel_rows['wake_up_id']}/"
+    before = team_client.get(url).json()
+    response = team_client.patch(url, {"status": "erledigt", "room": "102", "last_name": "Anders"}, format="json")
+    assert response.status_code == 200
+    assert response.json()["status"] == "erledigt"
+    assert team_client.get(url).json() == {**before, "status": "erledigt"}
+
+
+def test_wake_up_calls_cannot_be_created_or_deleted(hotel_rows, team_client):
+    url = f"/api/wake-up-calls/{hotel_rows['wake_up_id']}/"
+    assert team_client.post("/api/wake-up-calls/", {}, format="json").status_code == 405
+    assert team_client.delete(url).status_code == 405
+
+
+def test_reopening_a_call_that_was_ordered_again_is_a_conflict(hotel_rows, team_client):
+    url = f"/api/wake-up-calls/{hotel_rows['cancelled_wake_up_id']}/"
+    response = team_client.patch(url, {"status": "offen"}, format="json")
+    assert response.status_code == 409
+    assert team_client.get(url).json()["status"] == "storniert"
+
+
 def test_calls_are_read_only_and_show_their_outcome(hotel_rows, team_client):
     calls = {row["call_id"]: row["outcome"] for row in team_client.get("/api/calls/").json()}
     assert calls["conv_pytest_1"] == "buchungsanfrage"
     assert calls["conv_pytest_2"] == "auskunft"
+    assert calls["conv_pytest_3"] == "weckruf"
     assert team_client.patch("/api/calls/conv_pytest_1/", {"title": "x"}, format="json").status_code == 405
 
 

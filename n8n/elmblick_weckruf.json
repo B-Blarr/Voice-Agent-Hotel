@@ -1,0 +1,189 @@
+{
+  "name": "Elmblick Weckruf",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "weckruf",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "193072c1-5f98-41c7-a44c-8c94c5519d6e",
+      "name": "Webhook",
+      "webhookId": "b5f48301-d927-4a49-a268-5ce468416271",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "8DDSO7wEmtNurO1o",
+          "name": "Elmblick Webhook"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body ?? {};\nconst fehler = [];\n\n// Text fields: trimmed, or null when empty\nconst text = (v) => {\n  const t = String(v ?? '').trim();\n  return t === '' ? null : t;\n};\n\nconst zimmer = text(body.zimmer);\nconst nachname = text(body.nachname);\nconst datum = text(body.datum);\n// 6:30 counts as 06:30\nconst uhrzeit = text(body.uhrzeit)?.replace(/^(\\d):/, '0$1:') ?? null;\n\n// Room numbers are digits only, the database checks whether the room exists\nif (!zimmer || !/^\\d{1,4}$/.test(zimmer)) fehler.push('zimmer');\nif (!nachname || nachname.length > 100) fehler.push('nachname');\n\n// Date and time as the hotel means them: 2026-12-18 and 06:30 in German time\nconst zeitOk = /^\\d{4}-\\d{2}-\\d{2}$/.test(datum ?? '') && /^([01]\\d|2[0-3]):[0-5]\\d$/.test(uhrzeit ?? '');\nconst weckzeit = zeitOk\n  ? DateTime.fromISO(`${datum}T${uhrzeit}`, { zone: 'Europe/Berlin' })\n  : null;\n\n// A time that does not exist, like 02:30 when the clocks go forward, is refused\nif (!weckzeit || !weckzeit.isValid || weckzeit.toFormat(\"yyyy-MM-dd'T'HH:mm\") !== `${datum}T${uhrzeit}`) {\n  fehler.push('datum_oder_uhrzeit');\n} else {\n  const jetzt = DateTime.now();\n  if (weckzeit <= jetzt) fehler.push('weckzeit_vorbei');\n  if (weckzeit > jetzt.plus({ days: 7 })) fehler.push('weckzeit_mehr_als_7_tage');\n}\n\nreturn [{\n  json: {\n    ok: fehler.length === 0,\n    fehler,\n    zimmer,\n    nachname,\n    weckzeit: weckzeit?.isValid ? weckzeit.toISO() : null,\n    anruf_id: text(body.anruf_id) ?? '',\n  },\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "ef778c00-a625-41c6-ade1-120dcd678ea4",
+      "name": "Check request"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "847f2d37-5eac-4692-944b-e8ab0491a80a",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        448,
+        0
+      ],
+      "id": "11870c18-4541-4559-bc45-d1e0e0e6032b",
+      "name": "Request ok?"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH zimmer_da AS (\n    SELECT EXISTS (SELECT 1 FROM zimmer WHERE nummer = $1) AS da\n), neu AS (\n    INSERT INTO weckrufe (zimmer, nachname, weckzeit, anruf_id)\n    SELECT $1, $2, $3::timestamptz, nullif($4, '')\n    FROM zimmer_da\n    WHERE da\n    ON CONFLICT (zimmer, weckzeit) WHERE status <> 'storniert' DO NOTHING\n    RETURNING id\n)\nSELECT (SELECT da FROM zimmer_da) AS zimmer_bekannt,\n       (SELECT id FROM neu) AS id;",
+        "options": {
+          "queryReplacement": "={{ [$json.zimmer, $json.nachname, $json.weckzeit, $json.anruf_id] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        672,
+        -128
+      ],
+      "id": "8c0386da-0613-4ccd-83a8-4a6358fd66ff",
+      "name": "Save wake-up call",
+      "credentials": {
+        "postgres": {
+          "id": "xU9433QDCD4sNqAz",
+          "name": "Hotel DB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.zimmer_bekannt ? { ok: true, gespeichert: true, schon_notiert: $json.id === null } : { ok: false, gespeichert: false, fehler: ['zimmer_unbekannt'] }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        896,
+        -128
+      ],
+      "id": "e31352e4-16f0-4223-9e96-dbe933128a6b",
+      "name": "Respond 200"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, gespeichert: false, fehler: $json.fehler }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        672,
+        96
+      ],
+      "id": "77e8c1a7-b899-4a3d-9121-8a534cbef4c8",
+      "name": "Respond Invalid"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Check request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check request": {
+      "main": [
+        [
+          {
+            "node": "Request ok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request ok?": {
+      "main": [
+        [
+          {
+            "node": "Save wake-up call",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Invalid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save wake-up call": {
+      "main": [
+        [
+          {
+            "node": "Respond 200",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "tags": []
+}

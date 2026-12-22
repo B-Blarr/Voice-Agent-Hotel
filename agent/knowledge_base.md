@@ -53,6 +53,13 @@ sind erfunden. Angaben zu Anfahrt und Umgebung sind echt (geprüft am 15.10.2026
 - Anreise nach 22 Uhr: ist nur in Ausnahmefällen nach Absprache möglich. Bereits eingecheckte Gäste kommen nach
   22 Uhr mit ihrem Zimmerschlüssel ins Haus, noch nicht eingecheckte Gäste mit einem Code, den sie vom Haus erhalten.
 
+## Weckruf
+
+- Gäste, die im Hotel wohnen, können bei Nina einen Weckruf bestellen, für jeden Tag ihres Aufenthalts und
+  höchstens sieben Tage im Voraus.
+- Nina braucht dafür die Zimmernummer, den Nachnamen, den Tag und die Uhrzeit.
+- Einen Weckruf ändern oder absagen kann nur das Team. Nina nimmt dafür eine Rückrufbitte auf.
+
 ## Frühstück
 
 - Reichhaltiges Frühstücksbuffet

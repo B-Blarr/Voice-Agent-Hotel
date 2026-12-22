@@ -28,3 +28,15 @@ export type Callback = {
   reachable: string | null;
   status: CallbackStatus;
 };
+
+export type WakeUpCallStatus = 'offen' | 'erledigt' | 'storniert';
+
+export type WakeUpCall = {
+  id: number;
+  created_at: string;
+  room: string;
+  last_name: string;
+  wake_up_at: string;
+  room_occupied: boolean;
+  status: WakeUpCallStatus;
+};

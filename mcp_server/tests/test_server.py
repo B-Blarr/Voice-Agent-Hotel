@@ -23,7 +23,7 @@ def anyio_backend():
 
 @pytest.fixture
 def hotel_rows():
-    """Insert a passed and a failed call with a booking request and a callback, then remove them."""
+    """Insert calls with a booking request, a callback and a wake-up call, then remove them."""
     with psycopg.connect(
         host=os.environ["MCP_DB_HOST"],
         port=int(os.environ["MCP_DB_PORT"]),
@@ -40,7 +40,9 @@ def hotel_rows():
                 ('conv_test_mcp_1', now() - interval '1 hour', 120, 0.20, 'sip_trunk', 'success',
                  'Anna Beispiel fragt nach einem Doppelzimmer'),
                 ('conv_test_mcp_2', now() - interval '2 hours', 60, 0.10, 'sip_trunk', 'failure',
-                 'Anna Beispiel bittet um Rueckruf')
+                 'Anna Beispiel bittet um Rueckruf'),
+                ('conv_test_mcp_3', now() - interval '3 hours', 45, 0.05, 'sip_trunk', 'success',
+                 'Anna Beispiel bestellt einen Weckruf')
             """
         )
         connection.execute(
@@ -59,7 +61,16 @@ def hotel_rows():
             """,
             (GUEST_NAME, GUEST_PHONE),
         )
+        connection.execute(
+            """
+            INSERT INTO weckrufe (erstellt_am, zimmer, nachname, weckzeit, anruf_id)
+            VALUES (now() - interval '3 hours', '101', %s, now() - interval '1 hour',
+                    'conv_test_mcp_3')
+            """,
+            (GUEST_NAME,),
+        )
         yield
+        connection.execute("DELETE FROM weckrufe WHERE anruf_id LIKE 'conv_test_mcp_%'")
         connection.execute("DELETE FROM buchungsanfragen WHERE anruf_id LIKE 'conv_test_mcp_%'")
         connection.execute("DELETE FROM rueckrufe WHERE anruf_id LIKE 'conv_test_mcp_%'")
         connection.execute("DELETE FROM anrufe WHERE anruf_id LIKE 'conv_test_mcp_%'")
@@ -96,7 +107,10 @@ async def test_call_statistics_counts_ratings_and_outcomes(hotel_rows):
     assert statistics["failed"] >= 1
     assert statistics["booking_requests"] >= 1
     assert statistics["callbacks"] >= 1
-    assert statistics["calls_with_cost"] >= 2
+    assert statistics["wake_up_calls"] >= 1
+    outcomes = ("booking_requests", "callbacks", "wake_up_calls", "information_only")
+    assert sum(statistics[outcome] for outcome in outcomes) == statistics["calls"]
+    assert statistics["calls_with_cost"] >= 3
     assert statistics["cost_usd"] >= 0.3
 
 
@@ -120,6 +134,8 @@ async def test_open_requests_leaves_out_names_and_numbers(hotel_rows):
     assert not result.is_error
     assert any(request["arrival"] == "2027-11-20" for request in requests["booking_requests"])
     assert requests["callbacks"]
+    assert any(wake_up_call["overdue"] for wake_up_call in requests["wake_up_calls"])
+    assert set(requests["wake_up_calls"][0]) == {"id", "received_at", "due_at", "overdue"}
     assert "name" not in requests["booking_requests"][0]
     assert_no_personal_data(result)
 

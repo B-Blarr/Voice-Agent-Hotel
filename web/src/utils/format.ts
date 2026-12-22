@@ -1,4 +1,4 @@
-import type { BookingStatus, CallbackStatus } from '../types';
+import type { BookingStatus, CallbackStatus, WakeUpCallStatus } from '../types';
 
 /** Turns an ISO date like 2027-11-20 into the German format 20.11.2027. */
 export function formatDate(isoDate: string): string {
@@ -15,6 +15,20 @@ export function formatDateTime(timestamp: string): string {
     hour: '2-digit',
     minute: '2-digit',
   });
+}
+
+/** Writes the time of a wake-up call in the hotel's time zone, like Mi., 23.12.2026, 06:30 Uhr. */
+export function formatWakeUpTime(timestamp: string): string {
+  const text = new Date(timestamp).toLocaleString('de-DE', {
+    timeZone: 'Europe/Berlin',
+    weekday: 'short',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  return `${text} Uhr`;
 }
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -47,6 +61,17 @@ const CALLBACK_STATUS_LABELS: Record<CallbackStatus, string> = {
 /** Turns a callback status like nicht_erreicht into its label. */
 export function formatCallbackStatus(status: CallbackStatus): string {
   return CALLBACK_STATUS_LABELS[status];
+}
+
+const WAKE_UP_CALL_STATUS_LABELS: Record<WakeUpCallStatus, string> = {
+  offen: 'Offen',
+  erledigt: 'Erledigt',
+  storniert: 'Storniert',
+};
+
+/** Turns a wake-up call status like storniert into its label. */
+export function formatWakeUpCallStatus(status: WakeUpCallStatus): string {
+  return WAKE_UP_CALL_STATUS_LABELS[status];
 }
 
 /** Describes who is travelling, like "2 Erwachsene, 1 Kind, 1 Baby". Children and babies only appear if there are any. */

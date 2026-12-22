@@ -4,11 +4,12 @@ import { getCookie } from '../utils/cookies';
 import { BookingRequestList } from './BookingRequestList';
 import { CallbackList } from './CallbackList';
 import { LoginForm } from './LoginForm';
+import { WakeUpCallList } from './WakeUpCallList';
 
 const TAB_CLASSES =
   'border-b-2 border-transparent py-3 text-ink/70 hover:text-forest-900 aria-[current=page]:border-forest-700 aria-[current=page]:font-medium aria-[current=page]:text-forest-900';
 
-/** The team area behind the login, with one page for the booking requests and one for the callbacks. */
+/** The team area behind the login, with one page each for booking requests, callbacks and wake-up calls. */
 export function TeamArea() {
   const today = new Date().toLocaleDateString('de-DE', {
     weekday: 'long',
@@ -79,6 +80,9 @@ export function TeamArea() {
             <NavLink to="/team/callbacks" className={TAB_CLASSES}>
               Rückrufe
             </NavLink>
+            <NavLink to="/team/wake-up-calls" className={TAB_CLASSES}>
+              Weckrufe
+            </NavLink>
           </div>
         </nav>
       )}
@@ -100,6 +104,10 @@ export function TeamArea() {
             <Route
               path="callbacks"
               element={<CallbackList onSessionExpired={handleSessionExpired} />}
+            />
+            <Route
+              path="wake-up-calls"
+              element={<WakeUpCallList onSessionExpired={handleSessionExpired} />}
             />
             <Route
               path="*"

@@ -17,11 +17,12 @@ from db import DatabaseUnavailable, fetch_all
 
 INSTRUCTIONS = (
     "Read-only access to the calls of Nina, the AI receptionist of the fictional Hotel "
-    "Elmblick, to the open booking and callback requests and to room availability. "
+    "Elmblick, to the open booking requests, callbacks and wake-up calls and to room "
+    "availability. "
     "Values such as 'buchungsanfrage' or 'offen' are German because they come from the "
-    "hotel's database. Names, phone numbers, wishes and the concern of a callback are left "
-    "out on purpose: the hotel team sees them in its team area, this server is for numbers "
-    "and trends."
+    "hotel's database. Names, phone numbers, wishes, the concern of a callback and the room "
+    "of a wake-up call are left out on purpose: the hotel team sees them in its team area, "
+    "this server is for numbers and trends."
 )
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
@@ -43,13 +44,16 @@ class CallStatistics(BaseModel):
     unrated: int
     booking_requests: int
     callbacks: int
+    wake_up_calls: int
     information_only: int
 
 
 class Call(BaseModel):
     started_at: datetime
     duration_seconds: int
-    outcome: str = Field(description="buchungsanfrage, rueckruf or auskunft (information only).")
+    outcome: str = Field(
+        description="buchungsanfrage, rueckruf, weckruf or auskunft (information only)."
+    )
     rating: str = Field(description="success, failure or unknown.")
     ended_by: str | None
     sentiment: str | None
@@ -77,9 +81,17 @@ class OpenCallback(BaseModel):
     waiting_hours: int
 
 
+class OpenWakeUpCall(BaseModel):
+    id: int
+    received_at: datetime
+    due_at: datetime
+    overdue: bool
+
+
 class OpenRequests(BaseModel):
     booking_requests: list[OpenBookingRequest]
     callbacks: list[OpenCallback]
+    wake_up_calls: list[OpenWakeUpCall]
 
 
 class RoomOffer(BaseModel):
@@ -114,6 +126,7 @@ def call_statistics(days: Days = 7) -> CallStatistics:
                                   AND erfolgreich IS DISTINCT FROM 'failure') AS unrated,
                count(*) FILTER (WHERE ergebnis = 'buchungsanfrage') AS booking_requests,
                count(*) FILTER (WHERE ergebnis = 'rueckruf') AS callbacks,
+               count(*) FILTER (WHERE ergebnis = 'weckruf') AS wake_up_calls,
                count(*) FILTER (WHERE ergebnis = 'auskunft') AS information_only
         FROM anruf_ergebnisse
         WHERE beginn >= now() - make_interval(days => %(days)s)
@@ -150,9 +163,10 @@ def list_calls(
 
 
 def open_requests() -> OpenRequests:
-    """List the booking requests and callbacks the team has not handled yet, oldest first.
+    """List the booking requests, callbacks and wake-up calls the team has not handled yet.
 
-    Without names, numbers or concerns, which only the team area shows. A request
+    Requests and callbacks come oldest first, wake-up calls in the order they are due.
+    Without names, numbers, concerns or rooms, which only the team area shows. A request
     without a stored call (from the website, or entered by hand) appears here but
     not in call_statistics, which counts calls.
     """
@@ -185,9 +199,21 @@ def open_requests() -> OpenRequests:
         ORDER BY erstellt_am, id
         """
     )
+    wake_up_calls = rows(
+        """
+        SELECT id,
+               erstellt_am AS received_at,
+               weckzeit AS due_at,
+               weckzeit < now() AS overdue
+        FROM weckrufe
+        WHERE status = 'offen'
+        ORDER BY weckzeit, id
+        """
+    )
     return OpenRequests(
         booking_requests=[OpenBookingRequest(**row) for row in booking_requests],
         callbacks=[OpenCallback(**row) for row in callbacks],
+        wake_up_calls=[OpenWakeUpCall(**row) for row in wake_up_calls],
     )
 
 

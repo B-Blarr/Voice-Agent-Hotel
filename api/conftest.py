@@ -28,7 +28,8 @@ def hotel_rows():
             """
             INSERT INTO anrufe (anruf_id, beginn, dauer_sek, kanal, erfolgreich) VALUES
                 ('conv_pytest_1', now(), 120, 'sip_trunk', 'success'),
-                ('conv_pytest_2', now(),  40, 'sip_trunk', 'failure')
+                ('conv_pytest_2', now(),  40, 'sip_trunk', 'failure'),
+                ('conv_pytest_3', now(),  50, 'sip_trunk', 'success')
             """
         )
         cursor.execute(
@@ -56,6 +57,19 @@ def hotel_rows():
             "VALUES (now() - interval '1 day', 'Frueher Gast', '0000', 'Frage zum Fruehstueck') RETURNING id"
         )
         older_callback_id = cursor.fetchone()[0]
+        cursor.execute(
+            """
+            INSERT INTO weckrufe (zimmer, nachname, weckzeit, anruf_id, status) VALUES
+                ('101', 'Spaeter', date_trunc('hour', now()) + interval '30 hours', NULL, 'offen'),
+                ('102', 'Frueher', date_trunc('hour', now()) + interval '29 hours', 'conv_pytest_3', 'offen'),
+                ('102', 'Frueher', date_trunc('hour', now()) + interval '29 hours', NULL, 'storniert')
+            RETURNING id
+            """
+        )
+        wake_up_id, earlier_wake_up_id, cancelled_wake_up_id = (row[0] for row in cursor.fetchall())
+        cursor.execute(
+            "INSERT INTO belegungen (zimmer, anreise, abreise) VALUES ('101', current_date, current_date + 3)"
+        )
         # Until the end of the test transaction, PostgreSQL checks the rights of hotel_team.
         cursor.execute("SET LOCAL ROLE hotel_team")
     return {
@@ -63,6 +77,9 @@ def hotel_rows():
         "older_booking_id": older_booking_id,
         "callback_id": callback_id,
         "older_callback_id": older_callback_id,
+        "wake_up_id": wake_up_id,
+        "earlier_wake_up_id": earlier_wake_up_id,
+        "cancelled_wake_up_id": cancelled_wake_up_id,
     }
 
 

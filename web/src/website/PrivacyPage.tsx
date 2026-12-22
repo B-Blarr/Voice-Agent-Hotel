@@ -84,6 +84,10 @@ export function PrivacyPage() {
           aber Ihre Rufnummer. Diese Angaben werden nach 90 Tagen gelöscht.
         </p>
         <p>
+          Bestellen Sie einen Weckruf, speichere ich Zimmernummer, Nachname und Weckzeit. Diese
+          Angaben werden sieben Tage nach der Weckzeit gelöscht.
+        </p>
+        <p>
           Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO, mein berechtigtes Interesse, Ihr Anliegen
           am Telefon entgegenzunehmen.
         </p>

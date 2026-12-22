@@ -1,0 +1,103 @@
+{
+  "type": "webhook",
+  "name": "weckruf_aufnehmen",
+  "description": "Gibt einen Weckruf für einen Gast, der im Hotel wohnt, an das Team weiter. Erst aufrufen, wenn Zimmernummer, Nachname, Tag und Uhrzeit feststehen und der Gast sie bestätigt hat. Für jeden Tag einmal aufrufen.",
+  "disable_interruptions": false,
+  "interruption_mode": "allow",
+  "force_pre_tool_speech": true,
+  "pre_tool_speech": "force",
+  "tool_call_sound": null,
+  "tool_call_sound_behavior": "auto",
+  "tool_error_handling_mode": "auto",
+  "execution_mode": "immediate",
+  "follow_redirects": false,
+  "follow_redirects_allowed_domains": [],
+  "api_schema": {
+    "url": "https://n8n.benjaminblarr.de/webhook/weckruf",
+    "method": "POST",
+    "path_params_schema": [],
+    "query_params_schema": [],
+    "request_body_schema": {
+      "id": "body",
+      "type": "object",
+      "description": "Die Angaben eines Weckrufs. Alle Werte müssen aus dem Gespräch stammen und vom Gast selbst genannt oder bestätigt worden sein. Erfinde keine Werte und fülle kein Feld mit Platzhaltern.",
+      "properties": [
+        {
+          "id": "zimmer",
+          "type": "string",
+          "value_type": "llm_prompt",
+          "description": "Die Zimmernummer des Gastes, nur Ziffern, zum Beispiel 204.",
+          "dynamic_variable": "",
+          "constant_value": "",
+          "enum": null,
+          "is_system_provided": false,
+          "required": true
+        },
+        {
+          "id": "nachname",
+          "type": "string",
+          "value_type": "llm_prompt",
+          "description": "Der Nachname des Gastes, so wie er ihn genannt hat.",
+          "dynamic_variable": "",
+          "constant_value": "",
+          "enum": null,
+          "is_system_provided": false,
+          "required": true
+        },
+        {
+          "id": "datum",
+          "type": "string",
+          "value_type": "llm_prompt",
+          "description": "Der Tag des Weckrufs im Format JJJJ-MM-TT, zum Beispiel 2026-12-23. Rechne Angaben wie morgen vorher in ein genaues Datum um.",
+          "dynamic_variable": "",
+          "constant_value": "",
+          "enum": null,
+          "is_system_provided": false,
+          "required": true
+        },
+        {
+          "id": "uhrzeit",
+          "type": "string",
+          "value_type": "llm_prompt",
+          "description": "Die Uhrzeit des Weckrufs im Format HH:MM, zum Beispiel 06:30.",
+          "dynamic_variable": "",
+          "constant_value": "",
+          "enum": null,
+          "is_system_provided": false,
+          "required": true
+        },
+        {
+          "id": "anruf_id",
+          "type": "string",
+          "value_type": "dynamic_variable",
+          "description": "",
+          "dynamic_variable": "system__conversation_id",
+          "constant_value": "",
+          "enum": null,
+          "is_system_provided": false,
+          "required": false
+        }
+      ],
+      "required": false,
+      "dynamic_variable": "",
+      "value_type": "llm_prompt"
+    },
+    "request_headers": [
+      {
+        "type": "secret",
+        "name": "X-Elmblick-Key",
+        "secret_id": "<your-elevenlabs-secret-id>"
+      }
+    ],
+    "content_type": "application/json",
+    "auth_connection": null,
+    "mtls_auth_connection": null,
+    "response_filter": null
+  },
+  "assignments": [],
+  "response_timeout_secs": 20,
+  "dynamic_variables": {
+    "dynamic_variable_placeholders": {}
+  },
+  "response_mocks": []
+}

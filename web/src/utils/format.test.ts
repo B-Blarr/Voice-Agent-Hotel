@@ -7,6 +7,8 @@ import {
   formatDateTime,
   formatGuests,
   formatStatus,
+  formatWakeUpCallStatus,
+  formatWakeUpTime,
 } from './format';
 
 describe('formatDate', () => {
@@ -62,6 +64,22 @@ describe('formatStatus', () => {
 describe('formatCallbackStatus', () => {
   it('turns a callback status into its label', () => {
     expect(formatCallbackStatus('nicht_erreicht')).toBe('Nicht erreicht');
+  });
+});
+
+describe('formatWakeUpTime', () => {
+  it('shows weekday, date and time in German winter time', () => {
+    expect(formatWakeUpTime('2026-12-23T05:30:00Z')).toBe('Mi., 23.12.2026, 06:30 Uhr');
+  });
+
+  it('shows German summer time', () => {
+    expect(formatWakeUpTime('2027-07-01T04:30:00Z')).toBe('Do., 01.07.2027, 06:30 Uhr');
+  });
+});
+
+describe('formatWakeUpCallStatus', () => {
+  it('turns a wake-up call status into its label', () => {
+    expect(formatWakeUpCallStatus('storniert')).toBe('Storniert');
   });
 });
 

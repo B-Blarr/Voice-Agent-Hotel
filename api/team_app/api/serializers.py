@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from team_app.models import BookingRequest, Call, Callback
+from team_app.models import BookingRequest, Call, Callback, WakeUpCall
 
 
 class StatusOnlySerializer(serializers.ModelSerializer):
@@ -25,6 +25,13 @@ class CallbackSerializer(StatusOnlySerializer):
         model = Callback
         fields = "__all__"
         read_only_fields = [f.name for f in Callback._meta.fields if f.name != "status"]
+
+
+class WakeUpCallSerializer(StatusOnlySerializer):
+    class Meta:
+        model = WakeUpCall
+        fields = "__all__"
+        read_only_fields = [f.name for f in WakeUpCall._meta.fields if f.name != "status"]
 
 
 class CallSerializer(serializers.ModelSerializer):

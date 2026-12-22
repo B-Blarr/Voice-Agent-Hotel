@@ -79,12 +79,58 @@ class Callback(StatusMixin, models.Model):
         return f"Callback {self.id} ({self.status})"
 
 
+class WakeUpCall(models.Model):
+    """One wake-up call from the view weckrufe_team: the call plus whether the room is occupied."""
+
+    class Status(models.TextChoices):
+        OPEN = "offen", "Offen"
+        DONE = "erledigt", "Erledigt"
+        CANCELLED = "storniert", "Storniert"
+
+    id = models.BigAutoField(primary_key=True)
+    created_at = models.DateTimeField(db_column="erstellt_am")
+    room = models.TextField(db_column="zimmer")
+    last_name = models.TextField(db_column="nachname")
+    wake_up_at = models.DateTimeField(db_column="weckzeit")
+    call_id = models.TextField(db_column="anruf_id", null=True)
+    status = models.TextField(choices=Status.choices)
+    room_occupied = models.BooleanField(db_column="zimmer_belegt")
+
+    class Meta:
+        managed = False
+        db_table = "weckrufe_team"
+        ordering = ["wake_up_at", "id"]
+
+    def __str__(self):
+        return f"WakeUpCall {self.id} ({self.status})"
+
+    def set_status(self, status):
+        """The view is only for reading, so the status is written to the table behind it."""
+        WakeUpCallRow.objects.filter(pk=self.pk).update(status=status)
+        self.status = status
+
+
+class WakeUpCallRow(models.Model):
+    """The table weckrufe itself, reduced to the one column hotel_team may change."""
+
+    id = models.BigAutoField(primary_key=True)
+    status = models.TextField(choices=WakeUpCall.Status.choices)
+
+    class Meta:
+        managed = False
+        db_table = "weckrufe"
+
+    def __str__(self):
+        return f"WakeUpCallRow {self.id} ({self.status})"
+
+
 class Call(models.Model):
     """One call from the view anruf_ergebnisse: the call plus what it led to. Read only."""
 
     class Outcome(models.TextChoices):
         BOOKING_REQUEST = "buchungsanfrage", "Buchungsanfrage"
         CALLBACK = "rueckruf", "Rückruf"
+        WAKE_UP_CALL = "weckruf", "Weckruf"
         INFORMATION = "auskunft", "Auskunft"
 
     call_id = models.TextField(db_column="anruf_id", primary_key=True)

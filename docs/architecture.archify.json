@@ -34,7 +34,7 @@
           "pg",
           "gmail"
         ],
-        "note": "Nina picks a tool. Nginx passes only /webhook/, n8n checks, reads or writes and emails the team. A signed webhook stores each call."
+        "note": "Nina picks a tool. Nginx passes only /webhook/, n8n checks, reads or writes and emails new requests. A signed webhook stores each call."
       },
       {
         "id": "web",
@@ -163,7 +163,7 @@
       "id": "tool",
       "type": "backend",
       "label": "Webhook tools",
-      "sublabel": "availability, booking, callback",
+      "sublabel": "rooms, requests, wake-up calls",
       "pos": [
         510,
         230
@@ -701,7 +701,7 @@
         "a tampered or outdated call webhook gets 401",
         "hotel_mcp may read no name, phone number or wish",
         "the MCP login keeps codes and tokens only as hashes",
-        "a nightly job deletes requests after 30 days, calls after 90",
+        "kept: requests 30 days, calls 90, wake-up calls 7 past their time",
         "errors reach Sentry without user data, cookies or bodies"
       ]
     },
@@ -724,7 +724,8 @@
         "Nina live on a German local number",
         "website and team area live at elmblick.benjaminblarr.de",
         "MCP server on the VPS, with OAuth login or the portfolio token",
-        "GitHub Actions tests every pull request, deploys after merge"
+        "GitHub Actions tests every pull request, deploys after merge",
+        "next: Nina makes the wake-up calls herself"
       ]
     }
   ]

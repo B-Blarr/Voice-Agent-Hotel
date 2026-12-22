@@ -1034,15 +1034,15 @@ svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-fram
         <text x="885" y="130" class="t-muted" font-size="9" text-anchor="middle">rules, prices, house facts</text>
         </g>
 
-        <g id="node-tool" data-node-id="tool" data-node-label="Webhook tools" tabindex="0" role="button" aria-label="Focus Webhook tools, availability, booking, callback, ElevenLabs Agents" aria-pressed="false" data-node-kind="backend" data-node-sublabel="availability, booking, callback" data-node-context="ElevenLabs Agents">
-          <title>Webhook tools · availability, booking, callback · ElevenLabs Agents</title>
+        <g id="node-tool" data-node-id="tool" data-node-label="Webhook tools" tabindex="0" role="button" aria-label="Focus Webhook tools, rooms, requests, wake-up calls, ElevenLabs Agents" aria-pressed="false" data-node-kind="backend" data-node-sublabel="rooms, requests, wake-up calls" data-node-context="ElevenLabs Agents">
+          <title>Webhook tools · rooms, requests, wake-up calls · ElevenLabs Agents</title>
           <rect x="510" y="230" width="190" height="72" rx="8" class="c-mask"/>
           <rect x="510" y="230" width="190" height="72" rx="8" class="c-backend" data-animate="node" style="--step: 5; --flow-node-name: archify-relay-node-15;" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(516 236) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
           <text data-node-label="" x="605" y="264" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Webhook tools</text>
-        <text x="605" y="280" class="t-muted" font-size="9" text-anchor="middle">availability, booking, callback</text>
+        <text x="605" y="280" class="t-muted" font-size="9" text-anchor="middle">rooms, requests, wake-up calls</text>
         </g>
 
         <g id="node-nginx" data-node-id="nginx" data-node-label="Nginx" tabindex="0" role="button" aria-label="Focus Nginx, TLS, two subdomains, Hostinger VPS, Docker" aria-pressed="false" data-node-kind="security" data-node-sublabel="TLS, two subdomains" data-node-context="Hostinger VPS, Docker">

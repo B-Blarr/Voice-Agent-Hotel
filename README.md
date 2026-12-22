@@ -5,8 +5,9 @@
 **Nina** is the AI receptionist of *Hotel Elmblick*, a fictional family-run
 hotel in Schöningen, Lower Saxony. She picks up the phone in German, answers
 questions about rooms, prices, breakfast, arrival and house rules, checks
-which rooms are free for a stay and what it costs, records booking requests and
-takes callback requests for the team when a question needs a human.
+which rooms are free for a stay and what it costs, records booking requests,
+notes down wake-up calls for guests in the house and takes callback requests
+for the team when a question needs a human.
 
 The conversation runs on ElevenLabs Agents. When Nina needs data, she calls
 webhooks on my own server, where n8n checks the request and reads from and
@@ -21,9 +22,9 @@ OAuth, and behind a token for the assistant on my portfolio.
 
 > **Status:** Nina is live under a German local number (05352, Schöningen),
 > listed with a call button on the hotel website. She checks free rooms,
-> records booking requests and takes callback requests. Every call is stored
-> for evaluation, and requests with names and phone numbers are deleted from
-> the database after 30 days. The team area for the hotel staff is live at
+> records booking requests, wake-up calls and callback requests. Every call is
+> stored for evaluation, and requests with names and phone numbers are deleted
+> from the database after 30 days, wake-up calls 7 days after their time. The team area for the hotel staff is live at
 > `elmblick.benjaminblarr.de/team`, behind a login, and the hotel website at
 > `elmblick.benjaminblarr.de`. The MCP server runs at
 > `elmblick.benjaminblarr.de/mcp`: I connect claude.ai, Claude Desktop and
@@ -70,7 +71,7 @@ reports.
   the assistant on my portfolio, which may use just two of the tools
   ([MCP server](#mcp-server)).
 - **A model choice backed by measurements.** Three models, seven agent tests,
-  five runs each ([Model choice](#model-choice)).
+  five runs each ([Model choice](#model-choice)). By now there are ten.
 
 ---
 
@@ -94,11 +95,12 @@ reports.
 
 ## How it works
 
-The sequence below follows a single booking request through both tools, from
-the first question to the stored call. Nginx sits in front of n8n and only
+The sequence below follows a single booking request through the two tools it
+needs, from the first question to the stored call. Nginx sits in front of n8n and only
 passes `/webhook/` on. The key and the fields are checked in n8n. Callback
 requests take the same path with the tool `rueckruf_aufnehmen` and the table
-`rueckrufe`.
+`rueckrufe`. So do wake-up calls, with `weckruf_aufnehmen` and `weckrufe`, but
+the team gets no email about them.
 
 ```mermaid
 sequenceDiagram
@@ -144,16 +146,21 @@ translates them.
 - Natural phone conversation in German, based on a curated knowledge base of
   the hotel ([`agent/knowledge_base.md`](agent/knowledge_base.md)). Nina
   introduces herself as an AI assistant
-- Three webhook tools, and the LLM chooses the right one from the
+- Four webhook tools, and the LLM chooses the right one from the
   conversation: `verfuegbarkeit_pruefen` checks free rooms and the total price
   for dates, guests and needs like separate beds, `buchungsanfrage_aufnehmen`
-  records a booking request and `rueckruf_aufnehmen` a callback request
+  records a booking request, `rueckruf_aufnehmen` a callback request and
+  `weckruf_aufnehmen` a wake-up call
+- Guests in the house order a wake-up call with room, last name, day and time,
+  up to seven days ahead. Nina says that she passes it on to the team, she does
+  not promise the call
 - Dates like "next Friday" become exact dates, phone numbers are repeated digit
   by digit, and both are confirmed before anything is saved. Prices are taken
   exactly from the tool result
 - Incomplete or impossible requests are answered with `ok: false` and the
   reason, so Nina can ask for exactly what is missing
-- Every request is emailed to the team right away, and every call is stored
+- Every booking and callback request is emailed to the team right away, and
+  every call is stored
   through the signed post-call webhook
 - Cost limits: a call ends after eight minutes or 30 seconds of silence.
   Because the number is public, Nina takes at most 30 calls a day and two at
@@ -165,15 +172,22 @@ translates them.
 ## Team area
 
 Nina takes the requests and the reception staff work through them. After
-logging in, the team sees the open booking requests and callback requests,
-the oldest at the top, and marks each one as soon as it is handled.
+logging in, the team sees the open booking and callback requests (oldest first)
+and the wake-up calls (next one first), and marks each one as soon as it is
+handled.
 
 <img src="docs/team-area-requests.webp" alt="Team area with two open booking requests. Each shows the guest, the dates, the room and the guests, the first one with its phone number and wishes unfolded, and the buttons Bestätigen and Ablehnen. Accessible room and separate beds are marked.">
 
 <img src="docs/team-area-callbacks.webp" alt="Callback requests with phone number, when the caller can be reached, the request and when it came in, and the buttons Erledigt and Nicht erreicht." width="66%"> <img src="docs/team-area-mobile.webp" alt="The booking requests on a phone, with the buttons below each request." width="24%">
 
+<img src="docs/team-area-wake-up-calls.webp" alt="Two open wake-up calls with day and time, room and last name, and the buttons Erledigt and Stornieren. The first one is marked as overdue, the second one carries the note that the room is not occupied according to the hotel's records.">
+
 - Booking requests are confirmed or declined, callbacks marked as done or not
   reached. Every request can be reopened after a wrong click
+- Wake-up calls are marked as done or cancelled. An overdue
+  one is highlighted, a note appears if the room is empty according to the
+  occupancy, and the list reloads every minute. A cancelled one cannot be
+  reopened once the guest has ordered the same call again
 - Requests for an accessible room or separate beds are highlighted, because
   they decide which room a guest can get
 - Phone numbers and email addresses are links, so a callback starts with one
@@ -241,7 +255,7 @@ and Claude picks the tools it needs from `mcp_server/`:
 - `call_statistics`: calls, minutes, cost, ratings and what the calls led to
 - `list_calls`: single calls with time, duration, outcome and rating
 - `open_requests`: booking requests and callbacks the team has not handled
-  yet, with how long they have been waiting
+  yet, with how long they have been waiting, and wake-up calls with their time
 - `check_availability`: free rooms and prices, through the same database
   function Nina uses on the phone
 
@@ -251,8 +265,8 @@ The server is built with the official MCP Python SDK. On my computer, Claude
 Desktop and Claude Code start it over stdio, and it reaches the database on
 the server through an SSH tunnel. It connects as `hotel_mcp`. That role may
 read numbers, dates and statuses but not a single name, phone number, wish or
-call title: PostgreSQL grants `SELECT` column by column, and every connection
-is opened read-only on top. Even a bug in the server cannot hand out personal
+call title, nor the room of a wake-up call: PostgreSQL grants `SELECT` column
+by column, and every connection is opened read-only on top. Even a bug in the server cannot hand out personal
 data, and a test checks that no answer contains any. The hotel team sees names
 and numbers in its team area; this server is for numbers and trends.
 
@@ -290,6 +304,16 @@ Claude Desktop too, with the same login.
   check-out or an arrival after 22:00, and she only says what actually
   happened. A request blocks no room. Confirming it in the team area changes
   its status; the stay itself would be booked in the hotel's own system.
+- **Nina never says whether a room is occupied.** She cannot tell who is
+  calling, so for a wake-up call she only writes down room and last name.
+  Otherwise anyone could find out by phone who is in the house.
+  Only the team sees the note about the occupancy. Changing or cancelling one
+  goes to the team as a callback.
+- **The team makes the wake-up calls, for now.** Next, Nina is to make them
+  herself. In a real hotel she would ring the phone in the room; the demo has
+  none, so she would call the number the wake-up call was ordered from. The
+  reception of a real hotel would also enter wake-up calls itself; here the
+  team area stays limited to changing a status.
 - **No payment data on the phone.** If a caller starts reading out card
   details, Nina interrupts politely.
 - **The email comes after the answer.** The Send Email node sits behind the
@@ -329,14 +353,15 @@ other.
   `127.0.0.1` too, only for the SSH tunnel of the MCP server on my computer.
 - **Least privilege.** Database and tables belong to `hotel_owner`, a role
   without login. The workflows use `hotel_app`, which may read rooms, add and
-  read requests and calls and run two functions, but never `UPDATE` or
-  `DELETE`. The API uses `hotel_team`, which may read requests and calls and
+  read requests, wake-up calls and calls and run two functions, but never `UPDATE` or
+  `DELETE`. The API uses `hotel_team`, which may read requests, wake-up calls and calls and
   change only the column `status`. Its public endpoints for the website use
   `hotel_web`, which may read rooms and prices and add requests, but never
   read one, so even a taken-over website API reveals no guest. The MCP server uses `hotel_mcp`, which may
   read selected columns and change nothing. Each role connects only to the
   database it needs. A stolen webhook key allows checking availability and adding
-  requests; it can neither read stored requests nor change anything.
+  requests and wake-up calls; it can neither read stored requests nor change anything. At most, the answer
+  shows that a wake-up call for a given room and time is already recorded.
 - **A login in front of the MCP server.** Every request needs a token. The
   backend of my portfolio has a fixed one of at least 32 characters, created
   with `openssl rand -hex 32` and compared in constant time. Everything else
@@ -360,8 +385,9 @@ other.
 - **Data minimisation and retention.** Only ten fields of the post-call
   webhook are stored: no caller number, no conversation history and no
   summary, because the summary names the caller. `alte_daten_loeschen()`
-  deletes requests after 30 days and calls after 90 days, because the short
-  title the LLM writes for a call may contain a name. It runs every night as
+  deletes requests after 30 days, wake-up calls 7 days after their time and
+  calls after 90 days, because the short title the LLM writes for a call may
+  contain a name. It runs every night as
   `hotel_app` but with its owner's rights (`SECURITY DEFINER` with a fixed
   `search_path`), so `hotel_app` still cannot delete a single row on its own.
   ElevenLabs stores no audio and deletes transcripts after 30 days. The team
@@ -398,7 +424,8 @@ Every push to `main` and every pull request runs
 - **API:** runs the pytest suite against the same database through the real
   `hotel_team` role: nothing is visible without login, only the status can
   change, login and every change need a CSRF token, and repeated failed logins
-  are blocked for the rest of the minute. The public website endpoints run as
+  are blocked for the rest of the minute. A cancelled wake-up call that was
+  ordered again cannot be reopened (`409`). The public website endpoints run as
   `hotel_web`: a request arrives as open, a booked-out room is refused with
   `409`, the honeypot stores nothing and the sixth request in an hour is blocked.
   A stored request is reported to n8n, and one that n8n does not take is kept
@@ -417,7 +444,9 @@ Every push to `main` and every pull request runs
   build with the type check. Component tests find buttons by role and label,
   the way a person or a screen reader does. The website tests replace the API
   with fixed answers and cover the search, every room state, errors of the API
-  and the request form, including a room taken in the meantime
+  and the request form, including a room taken in the meantime. The tests of
+  the wake-up calls cover the overdue mark, the reload every minute and the
+  conflict when one is reopened
 - **Hygiene:** every JSON file parses, and [gitleaks](https://github.com/gitleaks/gitleaks),
   pinned by its SHA-256, scans the whole history for secrets
 
@@ -426,13 +455,14 @@ Every push to `main` and every pull request runs
 | `01_availability.sql` | Free rooms and prices from `verfuegbarkeit()` against the demo stays, including the departure day, children, needs and guests that fit no room |
 | `02_double_booking.sql` | Overlapping stays in one room are refused, arriving on the departure day of the previous guest is allowed |
 | `03_privileges.sql` | `hotel_app` may only read and insert, owns nothing, and the functions are not open to every role |
-| `04_call_results.sql` | `anruf_ergebnisse` derives booking request, callback or information for each call |
-| `05_retention.sql` | `alte_daten_loeschen()`, called as `hotel_app`, deletes only rows older than 30 or 90 days |
+| `04_call_results.sql` | `anruf_ergebnisse` derives booking request, callback or information for each call (wake-up calls in `11`) |
+| `05_retention.sql` | `alte_daten_loeschen()`, called as `hotel_app`, deletes only rows older than 30 or 90 days, and wake-up calls 7 days after their time |
 | `06_team_role.sql` | `hotel_team` may read requests, callbacks and calls and change only the status of a booking request or a callback |
 | `07_team_database.sql` | Each role connects only to the database it needs, and Django owns only its own database `team` |
 | `08_mcp_role.sql` | `hotel_mcp` may read numbers, dates and statuses but no names, phone numbers, wishes or call titles, `SELECT *` fails, and nothing can be changed |
 | `09_web_role.sql` | `hotel_web` may read rooms and prices and record requests, which arrive as open, but may not read a request, set a status or change anything |
 | `10_mcp_oauth.sql` | `hotel_mcp_auth` may read, add and delete in `mcp_auth` but change no row, reads no hotel table and has at most five connections, and no other role sees the schema |
+| `11_wake_up_calls.sql` | Unknown rooms, times in the past, more than seven days ahead and duplicates are refused, a cancelled call can be ordered again, the occupancy note is right and hidden from `hotel_app`, and each role may do only its part |
 
 After a merge, two more jobs roll out the React app and the API
 ([docs/SETUP.md](docs/SETUP.md#8-continuous-deployment)). The agent itself is
@@ -443,9 +473,10 @@ the workflows with curl ([docs/SETUP.md](docs/SETUP.md#testing-the-webhook)).
 
 ## Model choice
 
-Nina's behaviour is checked with seven agent tests in ElevenLabs: two tool
-call tests for the parameters, three tests of a single answer and two
-simulations of a full call with mocked tools. Each test ran five times per
+Nina's behaviour is checked with ten agent tests in ElevenLabs: three tool
+call tests for the parameters, four tests of a single answer and three
+simulations of a full call with mocked tools. Seven of them existed when the
+models were compared. Each ran five times per
 model with the same simulated caller and evaluator, a small sample but enough
 to show clear failures.
 
@@ -480,10 +511,21 @@ it even read the German article "ein" as a room count. Failed runs are
 therefore always read before they count, and criteria are written so that they
 cannot be misread.
 
+**Before the wake-up calls went live,** all ten tests ran five times against the
+draft: 49 of 50 runs passed, including all 15 of the three new
+tests: the right parameters, no word about who stays in a room, and a full call
+in which the guest wants to change the time afterwards. The miss was in the
+complete booking request: Nina left the wish for a forest view out of her
+summary, though she saved it. Five more runs of that test brought one more miss
+of the same kind, so it stands at 8 of 10, a known weakness without
+consequences for the guest. Two older tests had to be repaired first, because
+their dates in November had passed and Nina rightly asked for the year.
+
 **In production,** ElevenLabs rates every real call against three criteria
 ([`agent/evaluation_criteria.md`](agent/evaluation_criteria.md)): the request
 was answered or handed to the team, rooms and prices came from a tool result,
-and the phone number and booking details were confirmed before saving. Every
+and what was saved had been confirmed before. A criterion that does not apply to
+a call counts as passed. Every
 Monday a workflow emails the team the numbers of the week and every call that
 did not pass. When a call goes wrong, I read its transcript, fix the prompt or
 the knowledge base and turn the case into a new agent test. An
@@ -496,8 +538,10 @@ the LLM; voice and telephony are the larger part.
 
 1. **Information and callbacks** (done, live by phone)
 2. **Availability and booking requests** (done)
-3. **Service during the stay:** wake-up calls, late check-out or a table in
-   the restaurant as tasks for the team, based on the room number
+3. **Wake-up calls** (done, live by phone): guests order one with Nina, the
+   team makes it. Next: Nina calls the guest herself. Late check-out and a
+   table in the restaurant stay callback requests, because without a real
+   booking system behind them they could not be more
 4. **Evaluation** (done)
 5. **Team area** (done, live)
 6. **Hotel website** (done): the public site of Hotel Elmblick in the same

@@ -44,7 +44,8 @@ class CallStatistics(BaseModel):
     unrated: int
     booking_requests: int
     callbacks: int
-    wake_up_calls: int
+    wake_up_calls: int = Field(description="Guests who ordered a wake-up call.")
+    wake_up_calls_made: int = Field(description="Calls Nina made to wake a guest.")
     information_only: int
 
 
@@ -52,7 +53,8 @@ class Call(BaseModel):
     started_at: datetime
     duration_seconds: int
     outcome: str = Field(
-        description="buchungsanfrage, rueckruf, weckruf or auskunft (information only)."
+        description="buchungsanfrage, rueckruf, weckruf (ordered), weckanruf (Nina "
+        "called the guest) or auskunft (information only)."
     )
     rating: str = Field(description="success, failure or unknown.")
     ended_by: str | None
@@ -127,6 +129,7 @@ def call_statistics(days: Days = 7) -> CallStatistics:
                count(*) FILTER (WHERE ergebnis = 'buchungsanfrage') AS booking_requests,
                count(*) FILTER (WHERE ergebnis = 'rueckruf') AS callbacks,
                count(*) FILTER (WHERE ergebnis = 'weckruf') AS wake_up_calls,
+               count(*) FILTER (WHERE ergebnis = 'weckanruf') AS wake_up_calls_made,
                count(*) FILTER (WHERE ergebnis = 'auskunft') AS information_only
         FROM anruf_ergebnisse
         WHERE beginn >= now() - make_interval(days => %(days)s)

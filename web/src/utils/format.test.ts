@@ -8,6 +8,7 @@ import {
   formatGuests,
   formatStatus,
   formatWakeUpCallStatus,
+  formatWakeUpCaller,
   formatWakeUpTime,
 } from './format';
 
@@ -74,6 +75,17 @@ describe('formatWakeUpTime', () => {
 
   it('shows German summer time', () => {
     expect(formatWakeUpTime('2027-07-01T04:30:00Z')).toBe('Do., 01.07.2027, 06:30 Uhr');
+  });
+});
+
+describe('formatWakeUpCaller', () => {
+  it.each([
+    [true, 0, 'Nina ruft an'],
+    [true, 1, 'Nina ruft an, Versuch 1 von 2'],
+    [false, 0, 'Das Team weckt'],
+    [false, 2, 'Nina hat den Gast nicht erreicht, bitte vom Team wecken'],
+  ])('with nina_calls %s and %i attempts', (nina_calls, attempts, text) => {
+    expect(formatWakeUpCaller({ nina_calls, attempts })).toBe(text);
   });
 });
 

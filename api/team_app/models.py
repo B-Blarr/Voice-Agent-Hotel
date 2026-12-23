@@ -80,7 +80,7 @@ class Callback(StatusMixin, models.Model):
 
 
 class WakeUpCall(models.Model):
-    """One wake-up call from the view weckrufe_team: the call plus whether the room is occupied."""
+    """One wake-up call from the view weckrufe_team: with the occupancy and whether Nina makes it."""
 
     class Status(models.TextChoices):
         OPEN = "offen", "Offen"
@@ -95,6 +95,8 @@ class WakeUpCall(models.Model):
     call_id = models.TextField(db_column="anruf_id", null=True)
     status = models.TextField(choices=Status.choices)
     room_occupied = models.BooleanField(db_column="zimmer_belegt")
+    nina_calls = models.BooleanField(db_column="nina_ruft_an")
+    attempts = models.SmallIntegerField(db_column="versuche")
 
     class Meta:
         managed = False
@@ -105,9 +107,12 @@ class WakeUpCall(models.Model):
         return f"WakeUpCall {self.id} ({self.status})"
 
     def set_status(self, status):
-        """The view is only for reading, so the status is written to the table behind it."""
+        """The view is only for reading, so the status is written to the table behind it.
+
+        A done or cancelled call loses its number there, which changes nina_calls too.
+        """
         WakeUpCallRow.objects.filter(pk=self.pk).update(status=status)
-        self.status = status
+        self.refresh_from_db()
 
 
 class WakeUpCallRow(models.Model):
@@ -131,6 +136,7 @@ class Call(models.Model):
         BOOKING_REQUEST = "buchungsanfrage", "Buchungsanfrage"
         CALLBACK = "rueckruf", "Rückruf"
         WAKE_UP_CALL = "weckruf", "Weckruf"
+        WAKE_UP_CALL_MADE = "weckanruf", "Weckanruf"
         INFORMATION = "auskunft", "Auskunft"
 
     call_id = models.TextField(db_column="anruf_id", primary_key=True)

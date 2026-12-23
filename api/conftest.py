@@ -59,10 +59,10 @@ def hotel_rows():
         older_callback_id = cursor.fetchone()[0]
         cursor.execute(
             """
-            INSERT INTO weckrufe (zimmer, nachname, weckzeit, anruf_id, status) VALUES
-                ('101', 'Spaeter', date_trunc('hour', now()) + interval '30 hours', NULL, 'offen'),
-                ('102', 'Frueher', date_trunc('hour', now()) + interval '29 hours', 'conv_pytest_3', 'offen'),
-                ('102', 'Frueher', date_trunc('hour', now()) + interval '29 hours', NULL, 'storniert')
+            INSERT INTO weckrufe (zimmer, nachname, weckzeit, anruf_id, status, telefon) VALUES
+                ('101', 'Spaeter', date_trunc('hour', now()) + interval '30 hours', NULL, 'offen', '+4915100000001'),
+                ('102', 'Frueher', date_trunc('hour', now()) + interval '29 hours', 'conv_pytest_3', 'offen', NULL),
+                ('102', 'Frueher', date_trunc('hour', now()) + interval '29 hours', NULL, 'storniert', NULL)
             RETURNING id
             """
         )

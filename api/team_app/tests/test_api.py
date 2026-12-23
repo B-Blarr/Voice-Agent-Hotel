@@ -95,13 +95,28 @@ def test_wake_up_calls_show_whether_the_room_is_occupied(hotel_rows, team_client
     assert occupied[hotel_rows["earlier_wake_up_id"]] is False
 
 
+def test_wake_up_calls_show_who_makes_them_but_not_the_number(hotel_rows, team_client):
+    response = team_client.get("/api/wake-up-calls/")
+    rows = {row["id"]: row for row in response.json()}
+    assert rows[hotel_rows["wake_up_id"]]["nina_calls"] is True
+    assert rows[hotel_rows["wake_up_id"]]["attempts"] == 0
+    assert rows[hotel_rows["earlier_wake_up_id"]]["nina_calls"] is False
+    assert "+49151" not in response.content.decode()
+
+
+def test_nina_does_not_make_a_cancelled_wake_up_call(hotel_rows, team_client):
+    url = f"/api/wake-up-calls/{hotel_rows['wake_up_id']}/"
+    response = team_client.patch(url, {"status": "storniert"}, format="json")
+    assert response.json()["nina_calls"] is False
+
+
 def test_wake_up_call_changes_only_its_status(hotel_rows, team_client):
     url = f"/api/wake-up-calls/{hotel_rows['wake_up_id']}/"
     before = team_client.get(url).json()
     response = team_client.patch(url, {"status": "erledigt", "room": "102", "last_name": "Anders"}, format="json")
     assert response.status_code == 200
     assert response.json()["status"] == "erledigt"
-    assert team_client.get(url).json() == {**before, "status": "erledigt"}
+    assert team_client.get(url).json() == {**before, "status": "erledigt", "nina_calls": False}
 
 
 def test_wake_up_calls_cannot_be_created_or_deleted(hotel_rows, team_client):

@@ -38,5 +38,7 @@ export type WakeUpCall = {
   last_name: string;
   wake_up_at: string;
   room_occupied: boolean;
+  nina_calls: boolean;
+  attempts: number;
   status: WakeUpCallStatus;
 };

@@ -1,4 +1,4 @@
-import type { BookingStatus, CallbackStatus, WakeUpCallStatus } from '../types';
+import type { BookingStatus, CallbackStatus, WakeUpCall, WakeUpCallStatus } from '../types';
 
 /** Turns an ISO date like 2027-11-20 into the German format 20.11.2027. */
 export function formatDate(isoDate: string): string {
@@ -72,6 +72,19 @@ const WAKE_UP_CALL_STATUS_LABELS: Record<WakeUpCallStatus, string> = {
 /** Turns a wake-up call status like storniert into its label. */
 export function formatWakeUpCallStatus(status: WakeUpCallStatus): string {
   return WAKE_UP_CALL_STATUS_LABELS[status];
+}
+
+/** Says who makes an open wake-up call: Nina, the team, or the team after Nina reached nobody. */
+export function formatWakeUpCaller({
+  nina_calls,
+  attempts,
+}: Pick<WakeUpCall, 'nina_calls' | 'attempts'>): string {
+  if (nina_calls) {
+    return attempts === 0 ? 'Nina ruft an' : `Nina ruft an, Versuch ${attempts} von 2`;
+  }
+  return attempts === 0
+    ? 'Das Team weckt'
+    : 'Nina hat den Gast nicht erreicht, bitte vom Team wecken';
 }
 
 /** Describes who is travelling, like "2 Erwachsene, 1 Kind, 1 Baby". Children and babies only appear if there are any. */

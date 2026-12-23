@@ -165,7 +165,9 @@ export function WakeUpCallList({ onSessionExpired }: WakeUpCallListProps) {
               key={wakeUpCall.id}
               wakeUpCall={wakeUpCall}
               isOverdue={
-                wakeUpCall.status === 'offen' && new Date(wakeUpCall.wake_up_at).getTime() < now
+                wakeUpCall.status === 'offen' &&
+                !wakeUpCall.nina_calls &&
+                new Date(wakeUpCall.wake_up_at).getTime() < now
               }
               isPending={pendingId === wakeUpCall.id}
               onStatusChange={changeStatus}

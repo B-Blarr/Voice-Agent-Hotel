@@ -19,8 +19,9 @@ INSERT INTO rueckrufe (name, telefon, anliegen, erreichbar, anruf_id) VALUES
     ('Peter Probe', '+49 000 0000003', 'Ob der Hund mit ins Zimmer darf und wo man parkt', 'heute ab 17 Uhr', 'conv_demo_2'),
     ('Lena Test',   '+49 000 0000004', 'Frage zu einer Firmenrechnung',                    'vormittags',      NULL);
 
-INSERT INTO weckrufe (erstellt_am, zimmer, nachname, weckzeit) VALUES
-    (now() - interval '9 hours', '108', 'Beispiel', date_trunc('hour', now()) - interval '1 hour'),
-    (now() - interval '1 hour',  '204', 'Muster',   date_trunc('day', now()) + interval '1 day 6 hours 30 minutes');
+INSERT INTO weckrufe (erstellt_am, zimmer, nachname, weckzeit, versuche, telefon) VALUES
+    (now() - interval '9 hours', '108', 'Beispiel', date_trunc('hour', now()) - interval '1 hour', 2, NULL),
+    (now() - interval '2 hours', '203', 'Probe',    date_trunc('day', now()) + interval '1 day 6 hours 30 minutes', 0, '+4915100000001'),
+    (now() - interval '1 hour',  '204', 'Muster',   date_trunc('day', now()) + interval '1 day 7 hours 15 minutes', 0, NULL);
 
 COMMIT;

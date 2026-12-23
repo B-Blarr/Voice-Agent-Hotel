@@ -7,19 +7,20 @@
     "quality_profile": "showcase",
     "viewBox": [
       1040,
-      1220
+      1260
     ],
     "views": [
       {
         "id": "arrive",
-        "label": "How calls arrive",
+        "label": "Calls in and out",
         "focus": [
           "caller",
           "telnyx",
-          "browser",
-          "agent"
+          "agent",
+          "wake",
+          "n8n"
         ],
-        "note": "Callers dial a German local number at Telnyx, which hands the call to Nina over a SIP trunk. Tests run in the browser."
+        "note": "Callers reach Nina through a German number at Telnyx. For a due wake-up call, n8n starts a second agent that calls the guest."
       },
       {
         "id": "callback",
@@ -32,9 +33,10 @@
           "nginx",
           "n8n",
           "pg",
-          "gmail"
+          "gmail",
+          "wake"
         ],
-        "note": "Nina picks a tool. Nginx passes only /webhook/, n8n checks, reads or writes and emails new requests. A signed webhook stores each call."
+        "note": "Nina picks a tool. Nginx passes only /webhook/, n8n checks, reads or writes and emails the team. A signed webhook stores each call."
       },
       {
         "id": "web",
@@ -92,8 +94,8 @@
     {
       "id": "caller",
       "type": "external",
-      "label": "Caller",
-      "sublabel": "phone or call button",
+      "label": "Caller or guest",
+      "sublabel": "phone, call button",
       "pos": [
         40,
         80
@@ -107,7 +109,7 @@
       "id": "telnyx",
       "type": "external",
       "label": "Telnyx",
-      "sublabel": "05352 local number",
+      "sublabel": "05352 number, both ways",
       "pos": [
         250,
         80
@@ -118,13 +120,13 @@
       ]
     },
     {
-      "id": "browser",
-      "type": "external",
-      "label": "Browser test",
-      "sublabel": "ElevenLabs test call",
+      "id": "wake",
+      "type": "backend",
+      "label": "Nina, wake-up calls",
+      "sublabel": "second agent, Haiku 5.5",
       "pos": [
         250,
-        230
+        600
       ],
       "size": [
         160,
@@ -191,7 +193,7 @@
       "id": "n8n",
       "type": "backend",
       "label": "n8n",
-      "sublabel": "checks, SQL, emails, cleanup",
+      "sublabel": "checks, SQL, emails, schedules",
       "pos": [
         510,
         600
@@ -205,7 +207,7 @@
       "id": "pg",
       "type": "database",
       "label": "PostgreSQL 16",
-      "sublabel": "one role per service, no double bookings",
+      "sublabel": "no double bookings",
       "pos": [
         510,
         750
@@ -222,7 +224,7 @@
       "sublabel": "n8n editor in my browser",
       "pos": [
         250,
-        600
+        836
       ],
       "size": [
         160,
@@ -264,7 +266,7 @@
       "sublabel": "browser, login",
       "pos": [
         250,
-        490
+        466
       ],
       "size": [
         160,
@@ -306,7 +308,7 @@
       "sublabel": "error reports",
       "pos": [
         790,
-        1090
+        1130
       ],
       "size": [
         190,
@@ -320,7 +322,7 @@
       "sublabel": "browser",
       "pos": [
         250,
-        390
+        376
       ],
       "size": [
         160,
@@ -334,7 +336,7 @@
       "sublabel": "Desktop and Code",
       "pos": [
         40,
-        940
+        980
       ],
       "size": [
         130,
@@ -348,7 +350,7 @@
       "sublabel": "Python SDK, read only",
       "pos": [
         250,
-        940
+        980
       ],
       "size": [
         160,
@@ -376,7 +378,7 @@
       "sublabel": "Claude API, MCP connector",
       "pos": [
         790,
-        940
+        980
       ],
       "size": [
         190,
@@ -390,7 +392,7 @@
       "sublabel": "claude.ai, Desktop, Code",
       "pos": [
         510,
-        940
+        980
       ],
       "size": [
         190,
@@ -401,12 +403,20 @@
   "boundaries": [
     {
       "kind": "region",
-      "label": "ElevenLabs Agents",
+      "label": "ElevenLabs",
       "wraps": [
         "agent",
         "kb",
         "tool",
         "postcall"
+      ],
+      "pad": 20
+    },
+    {
+      "kind": "region",
+      "label": "ElevenLabs",
+      "wraps": [
+        "wake"
       ],
       "pad": 20
     },
@@ -449,13 +459,63 @@
       "variant": "emphasis"
     },
     {
-      "id": "browser-agent",
-      "from": "browser",
-      "to": "agent",
-      "label": "test call",
+      "id": "wake-telnyx",
+      "from": "wake",
+      "to": "telnyx",
+      "label": "SIP trunk",
       "variant": "emphasis",
-      "fromSide": "right",
-      "toSide": "left"
+      "fromSide": "left",
+      "toSide": "bottom",
+      "via": [
+        [
+          208,
+          636
+        ],
+        [
+          208,
+          270
+        ],
+        [
+          330,
+          270
+        ]
+      ],
+      "labelAt": [
+        208,
+        350
+      ]
+    },
+    {
+      "id": "telnyx-caller",
+      "from": "telnyx",
+      "to": "caller",
+      "label": "wake-up call",
+      "variant": "emphasis",
+      "fromSide": "top",
+      "toSide": "top",
+      "via": [
+        [
+          330,
+          40
+        ],
+        [
+          105,
+          40
+        ]
+      ],
+      "labelAt": [
+        208,
+        40
+      ]
+    },
+    {
+      "id": "n8n-wake",
+      "from": "n8n",
+      "to": "wake",
+      "label": "starts",
+      "variant": "security",
+      "fromSide": "left",
+      "toSide": "right"
     },
     {
       "id": "kb-agent",
@@ -488,7 +548,7 @@
       "id": "n8n-pg",
       "from": "n8n",
       "to": "pg",
-      "label": "workflows as hotel_app",
+      "label": "as hotel_app",
       "toSide": "top",
       "fromSide": "bottom"
     },
@@ -503,7 +563,7 @@
       "id": "n8n-gmail",
       "from": "n8n",
       "to": "gmail",
-      "label": "new requests, weekly report",
+      "label": "requests, alerts, weekly report",
       "fromSide": "left",
       "toSide": "right"
     },
@@ -531,7 +591,11 @@
       "label": "session",
       "variant": "security",
       "fromSide": "right",
-      "toSide": "left"
+      "toSide": "left",
+      "labelAt": [
+        439,
+        522
+      ]
     },
     {
       "id": "nginx-web",
@@ -571,16 +635,16 @@
         ],
         [
           1010,
-          1050
+          1090
         ],
         [
           885,
-          1050
+          1090
         ]
       ],
       "labelAt": [
         945,
-        1050
+        1090
       ]
     },
     {
@@ -611,20 +675,20 @@
       "via": [
         [
           440,
-          976
+          1016
         ],
         [
           440,
-          880
+          926
         ],
         [
           605,
-          880
+          926
         ]
       ],
       "labelAt": [
-        525,
-        880
+        522,
+        926
       ]
     },
     {
@@ -651,16 +715,16 @@
         ],
         [
           1024,
-          1180
+          1220
         ],
         [
           885,
-          1180
+          1220
         ]
       ],
       "labelAt": [
         955,
-        1180
+        1220
       ]
     },
     {
@@ -675,7 +739,7 @@
       "id": "claudeapi-mcphttp",
       "from": "claudeapi",
       "to": "mcphttp",
-      "label": "HTTPS /mcp + token",
+      "label": "via Nginx, token",
       "variant": "security",
       "fromSide": "top",
       "toSide": "bottom"
@@ -684,10 +748,37 @@
       "id": "claudeapps-mcphttp",
       "from": "claudeapps",
       "to": "mcphttp",
-      "label": "HTTPS /mcp + OAuth",
+      "label": "via Nginx, OAuth",
       "variant": "security",
       "fromSide": "right",
-      "toSide": "bottom"
+      "toSide": "bottom",
+      "via": [
+        [
+          730,
+          1016
+        ],
+        [
+          730,
+          880
+        ],
+        [
+          885,
+          880
+        ]
+      ],
+      "labelAt": [
+        730,
+        945
+      ]
+    },
+    {
+      "id": "wake-nginx",
+      "from": "wake",
+      "to": "nginx",
+      "label": "guest awake, call data",
+      "variant": "security",
+      "fromSide": "top",
+      "toSide": "left"
     }
   ],
   "cards": [
@@ -698,7 +789,8 @@
         "PostgreSQL itself refuses double bookings",
         "phone and website share one availability function",
         "Nina's tools get bad input back as ok false with the reason",
-        "a tampered or outdated call webhook gets 401",
+        "a tampered or outdated call webhook gets 401, for both agents",
+        "a guest's number for a wake-up call goes once the call is done",
         "hotel_mcp may read no name, phone number or wish",
         "the MCP login keeps codes and tokens only as hashes",
         "kept: requests 30 days, calls 90, wake-up calls 7 past their time",
@@ -711,6 +803,8 @@
       "items": [
         "a call ends after eight minutes or 30 seconds of silence",
         "at most 30 calls a day, two at a time, a third caller waits",
+        "Nina calls German numbers only, at most ten guests a day",
+        "two attempts per wake-up call, then the team takes over",
         "monthly spending cap at ElevenLabs",
         "five website requests an hour per IP address",
         "MCP login locked 15 minutes after five wrong passwords",
@@ -721,11 +815,10 @@
       "dot": "cyan",
       "title": "Status",
       "items": [
-        "Nina live on a German local number",
+        "Nina live on a German local number, takes and makes calls",
         "website and team area live at elmblick.benjaminblarr.de",
         "MCP server on the VPS, with OAuth login or the portfolio token",
-        "GitHub Actions tests every pull request, deploys after merge",
-        "next: Nina makes the wake-up calls herself"
+        "GitHub Actions tests every pull request, deploys after merge"
       ]
     }
   ]

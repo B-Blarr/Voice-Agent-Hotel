@@ -16,10 +16,10 @@ project is and why it is built this way is in the [README](../README.md).
 ### 1. Server
 
 Requires Docker with the Compose plugin, Nginx and certbot with its Nginx
-plugin (`python3-certbot-nginx`). The files use my domain
+plugin (`python3-certbot-nginx`). The files use my domains
 `n8n.benjaminblarr.de` and `elmblick.benjaminblarr.de`; replace them with
 yours in `server/compose.yaml`, `server/nginx-n8n.conf`,
-`server/nginx-elmblick.conf` and the four `agent/tool_*.json` files first.
+`server/nginx-elmblick.conf` and the five `agent/tool_*.json` files first.
 
 ```bash
 sudo mkdir -p /opt/voice-agent && sudo chown $USER:$USER /opt/voice-agent
@@ -64,13 +64,19 @@ add the role and the database for the team area of stage 5,
 `sql/012_mcp_role.sql` the read-only role of the MCP server (step 9),
 `sql/013_web_role.sql` the role of the hotel website,
 `sql/014_mcp_oauth.sql` the role and tables for the login to the MCP server
-(step 9) and `sql/015_wake_up_calls.sql` the wake-up calls. The passwords are set interactively with `\password`.
+(step 9), `sql/015_wake_up_calls.sql` the wake-up calls, and
+`sql/016_wake_up_calls_by_nina.sql` and `sql/017_wake_up_call_handover.sql` what
+Nina needs to make them herself. The passwords are set interactively with `\password`.
+
+Once continuous deployment is set up (step 8), every migration you run also goes
+into the list `sql_applied`, one line per file. The deploy stops as long as one is
+missing.
 
 ### 3. n8n
 
 Open the editor through the tunnel
 (`ssh -N -L 15678:127.0.0.1:5678 <server>`, then `http://localhost:15678`),
-create the owner account and five credentials:
+create the owner account and six credentials:
 
 - **Postgres:** host `postgres`, database `hotel`, user `hotel_app`, SSL disabled
 - **Header Auth:** name `X-Elmblick-Key`, value from `openssl rand -hex 32`
@@ -79,24 +85,32 @@ create the owner account and five credentials:
 - **SMTP:** for Gmail host `smtp.gmail.com`, port `465`, SSL on, and an app
   password instead of the account password
 - **Crypto:** the secret of the ElevenLabs post-call webhook as Hmac Secret
+- **Header Auth** for ElevenLabs: name `xi-api-key`, value an API key from
+  ElevenLabs that may only use the Agents, with a credit limit
 
-Import the eight workflows from `n8n/`, assign the credentials (the website
-workflow gets the second Header Auth), set the sender and the team address in
-the four Send Email nodes (`nina@example.com`,
-`team@example.com` in the exports) and publish them. In the settings of the
-call workflow, do not save successful production executions.
+Import the ten workflows from `n8n/`, assign the credentials (the website
+workflow gets the second Header Auth, the node "Call the guest" the one for
+ElevenLabs), set the sender and the team address in
+the six Send Email nodes (`nina@example.com`,
+`team@example.com` in the exports) and publish them. `elmblick_weckanruf.json`
+runs every minute and calls real phones: publish it last, after step 5. Its node
+"Prepare call" needs the ID of the wake-up agent and of the phone number, both
+from ElevenLabs. In the settings of the call workflow and the three wake-up call
+workflows, do not save successful production executions, because they contain
+names or phone numbers that the database keeps for a shorter time or not at all.
+Everything else n8n deletes after 14 days, its default.
 
 ### 4. ElevenLabs
 
 Create an agent, paste `agent/system_prompt.md` as the system prompt and add
 `agent/knowledge_base.md` to the knowledge base. Set the timezone to
 `Europe/Berlin`, otherwise the agent does not know today's date. Create the
-webhook tools from the four `agent/tool_*.json` files and store the key as a
+webhook tools from the five `agent/tool_*.json` files and store the key as a
 secret header.
 Enable the system tool `end_call`. Changes reach the phone only after
 **Publish**; the browser preview uses the draft.
 
-All four tools use forced pre-tool speech, so Nina says a short sentence such
+The four tools of the reception use forced pre-tool speech, so Nina says a short sentence such
 as "one moment, I'll check" before a tool call instead of going silent. A tool
 call sound was tested and left off: it only plays while the webhook runs, which
 takes less than a second here, and not while the LLM prepares the call or reads
@@ -113,11 +127,31 @@ is kept is the transcript as text, never the audio (see [Security](../README.md#
 Limits used in this project: maximum call duration 480 seconds, end the call
 after 30 seconds of silence, and a monthly spending cap in the ElevenLabs
 billing settings. In the agent's call limits: 30 calls a day, two at the same
-time, bursting off and a queue with a maximum wait of 180 seconds.
+time, bursting off and a queue with a maximum wait of 60 seconds.
 
 Privacy settings in the agent's Advanced tab: audio saving off and data
-retention 30 days. In the Analysis tab, add the three criteria from
+retention 30 days. In the Analysis tab, add the three criteria for the reception from
 `agent/evaluation_criteria.md`.
+
+**The wake-up agent.** A second agent makes the wake-up calls. Duplicating the
+first one keeps the voice, the timezone, the privacy settings and the
+guardrails; then change this:
+
+- **System prompt:** `agent/wake_up_prompt.md`, without the knowledge base
+- **First message:** `{{gruss}}, hier ist Nina, die KI-Assistentin vom Hotel
+  Elmblick. Es ist {{uhrzeit}}, das ist Ihr Weckruf.` It cannot be interrupted;
+  n8n fills in the greeting and the time in words
+- **Model:** Haiku 5.5 with the temperature left at its default of 1. With 0,
+  the first real call was answered by the backup model instead
+- **Tools:** `weckruf_ergebnis`, `end_call` and `voicemail_detection` without a
+  message. The four tools of the reception are removed
+- **Limits:** maximum call duration 120 seconds, end the call after 20 seconds
+  of silence
+- **Evaluation:** only the criterion `weckruf_richtig_beendet`
+
+A tool that exists in the workspace does nothing until it is attached to the
+agent. After publishing, check in the transcript of a test call that
+`weckruf_ergebnis` was called; without it Nina rings again after five minutes.
 
 For the evaluation, add a post-call webhook in the workspace-wide Agents
 settings of ElevenLabs (it applies to every agent in the workspace): URL `https://n8n.example.com/webhook/anruf-ende`, HMAC
@@ -130,7 +164,21 @@ At Telnyx, create an FQDN SIP connection to `sip.rtc.elevenlabs.io`, port
 `5060`, transport **TCP**, destination number format **+E.164**, and assign the
 number to it. In ElevenLabs, import the number from SIP trunk in exactly the
 same format (`+49…`), media encryption disabled, no authentication, and assign
-the agent.
+the agent of the reception.
+
+**Outgoing calls,** for the wake-up calls:
+
+1. At Telnyx, create an outbound voice profile that allows only the countries you
+   need (the default also allows the USA and Canada), with two channels, a maximum
+   rate per minute, a daily spending limit and recording off. Assign it to the SIP
+   connection, set its localization to Germany and create credentials (user
+   name and password) for outbound calls
+2. In ElevenLabs, open the phone number and fill in the outbound part only:
+   address `sip.telnyx.com`, transport TCP, media encryption disabled and these
+   credentials. The authentication for inbound calls stays empty, otherwise
+   nobody reaches Nina any more
+3. Place a test call from the wake-up agent in ElevenLabs to your own phone,
+   and only then publish the workflow of step 3
 
 ### 6. Team area and website on your machine
 
@@ -269,6 +317,7 @@ On GitHub, under **Settings → Secrets and variables → Actions**:
 | `SSH_KNOWN_HOSTS` | The server's public host key line, from `ssh-keyscan -t ed25519 <host>` |
 | `WEB_DEPLOY_KEY`, `API_DEPLOY_KEY` | The two private keys, complete with the BEGIN and END lines |
 | `VITE_SENTRY_DSN` | DSN of the Sentry project for the React app (optional) |
+| `SENTRY_AUTH_TOKEN` | Uploads the source maps to Sentry (optional) |
 
 Under **Variables** on the same page, `VITE_PHONE_NUMBER` holds Nina's number
 as it is written, for example `05352 123456`. The website shows it in the
@@ -282,7 +331,7 @@ once, then set the variable to `deploy` and re-run the jobs.
 
 Three things stay manual:
 
-- **A new SQL migration:** run it as in step 2, then
+- **A new SQL migration:** run it as in step 2 before the merge, then
   `echo sql/012_example.sql >> /opt/voice-agent/sql_applied` and re-run the job.
 - **A new `deploy/deploy.sh` or `deploy/sudoers`:** install it as above. The
   script points out when the copy on the server is older.
@@ -298,11 +347,12 @@ portfolio with a token. It always reads as `hotel_mcp`: locally from the
 database of step 6 or through an SSH tunnel, on the server over the Docker
 network.
 
-**Locally.** Create the role in the local database, set up the server and run
-its tests (PowerShell, from the repository root):
+**Locally.** The local database of step 6 already has the role, with the password
+`lokal` like every other. An older one needs `docker compose -f dev/compose.yaml
+down -v` once. Set up the server and run its tests (PowerShell, from the
+repository root):
 
 ```powershell
-docker compose -f dev/compose.yaml exec postgres psql -U n8n -d hotel -f /sql/012_mcp_role.sql
 cd mcp_server
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
@@ -310,9 +360,6 @@ pip install -r requirements-dev.txt
 Copy-Item .env.example .env   # both passwords: lokal
 python -m pytest
 ```
-
-`\password hotel_mcp` asks for the password twice; locally it is `lokal` like
-every other role.
 
 **Claude Desktop.** Add the server to `claude_desktop_config.json`, next to the
 other top-level keys of the file. Depending on the installation it lies in
@@ -448,6 +495,7 @@ compare the two and only then replace it:
 
 ```bash
 sudo cp /etc/nginx/sites-available/elmblick ~/elmblick.bak
+cp ~/elmblick.bak ~/elmblick.new && nano ~/elmblick.new
 diff /etc/nginx/sites-available/elmblick ~/elmblick.new
 sudo cp ~/elmblick.new /etc/nginx/sites-available/elmblick
 sudo nginx -t && sudo systemctl reload nginx
@@ -536,7 +584,8 @@ D=$(TZ=Europe/Berlin date -d tomorrow +%F)
 curl -s -X POST https://n8n.example.com/webhook/weckruf \
   -H "Content-Type: application/json" -H "X-Elmblick-Key: $KEY" \
   -d "{\"zimmer\":\"101\",\"nachname\":\"Test\",\"datum\":\"$D\",\"uhrzeit\":\"06:30\"}"
-# {"ok":true,"gespeichert":true,"schon_notiert":false}, then "schon_notiert":true
+# {"ok":true,"gespeichert":true,"schon_notiert":false,"nina_ruft_an":false}, then "schon_notiert":true
+# without a phone number the team makes the call; "telefon":"<your number>" lets Nina ring it
 # a room that does not exist: {"ok":false,"gespeichert":false,"fehler":["zimmer_unbekannt"]}
 ```
 
@@ -546,23 +595,25 @@ curl -s -X POST https://n8n.example.com/webhook/weckruf \
 
 Every call ends up as one row in `anrufe`. The view `anruf_ergebnisse` adds
 what the call led to, checked in this order: a booking request, a callback
-request, a wake-up call, or information only. `EXISTS` instead of a join keeps it at one row
+request, a wake-up call, or information only. A call that Nina made herself is
+always `weckanruf`. `EXISTS` instead of a join keeps it at one row
 per call, even if a caller leaves two requests. The queries run as the
 superuser (`psql -U n8n -d hotel`); `hotel_app` has no access to the view.
 
-Calls per channel (`sip_trunk` is the phone, `react_sdk` the browser test):
+Calls per direction and channel (`sip_trunk` is the phone, `react_sdk` the browser test):
 
 ```sql
-SELECT kanal,
+SELECT richtung,
+       kanal,
        count(*)                  AS anrufe,
        round(avg(dauer_sek))     AS mittlere_dauer_sek,
        sum(kosten_credits)       AS credits,
        round(sum(kosten_usd), 2) AS usd
 FROM anrufe
-GROUP BY kanal;
+GROUP BY richtung, kanal;
 ```
 
-Share of phone calls that did not end in a callback request (a call with a
+Share of incoming phone calls that did not end in a callback request (a call with a
 booking request and a callback request counts as a booking request):
 
 ```sql
@@ -571,7 +622,8 @@ SELECT count(*) AS anrufe,
        round(100.0 * count(*) FILTER (WHERE ergebnis <> 'rueckruf')
              / NULLIF(count(*), 0), 1) AS anteil_prozent
 FROM anruf_ergebnisse
-WHERE kanal = 'sip_trunk';
+WHERE kanal = 'sip_trunk'
+  AND ergebnis <> 'weckanruf';
 ```
 
 ---
@@ -589,11 +641,14 @@ Voice-Agent-Hotel/
 │   ├── tool_buchungsanfrage_aufnehmen.json # Webhook tool: booking request
 │   ├── tool_rueckruf_aufnehmen.json  # Webhook tool: callback request
 │   ├── tool_verfuegbarkeit_pruefen.json # Webhook tool: free rooms and prices
-│   └── tool_weckruf_aufnehmen.json # Webhook tool: wake-up call
-├── api/                            # Team area: Django REST API with its own database role
+│   ├── tool_weckruf_aufnehmen.json # Webhook tool: order a wake-up call
+│   ├── tool_weckruf_ergebnis.json  # Webhook tool of the wake-up agent: is the guest awake?
+│   └── wake_up_prompt.md           # Instructions of the second agent, which calls the guest (German)
+├── api/                            # Django REST API for the team area and the website, one database role each
 │   ├── auth_app/                   # Login, logout and the CSRF cookie for the React app
 │   ├── core/                       # Settings, database router, URLs
-│   └── team_app/                   # Booking requests, callbacks, wake-up calls and calls, only the status can change
+│   ├── team_app/                   # Booking requests, callbacks, wake-up calls and calls, only the status can change
+│   └── website_app/                # Public endpoints of the hotel website: rooms, prices, new requests
 ├── deploy/
 │   ├── deploy.sh                   # Forced command of the API deploy key
 │   └── sudoers                     # The four docker compose commands it may run as root
@@ -619,7 +674,9 @@ Voice-Agent-Hotel/
 │   ├── elmblick_buchungsanfrage.json # Workflow export: Webhook → Code check → If → Insert → Respond → Email
 │   ├── elmblick_rueckrufbitte.json # Workflow export: Webhook → If → Postgres → Respond → Email
 │   ├── elmblick_verfuegbarkeit.json # Workflow export: Webhook → Code check → If → verfuegbarkeit() → Respond
+│   ├── elmblick_weckanruf.json     # Workflow export: every minute → hand over → due calls → ElevenLabs calls the guest
 │   ├── elmblick_weckruf.json       # Workflow export: Webhook → Code check → If → Insert → Respond
+│   ├── elmblick_weckruf_ergebnis.json # Workflow export: Webhook → awake: done, wrong person: hand over → Respond → Email
 │   ├── elmblick_website_anfrage.json # Workflow export: request from the website (Django) → Email
 │   └── elmblick_wochenbericht.json # Workflow export: every Monday at 07:40 → last 7 days → Email
 ├── server/
@@ -642,7 +699,9 @@ Voice-Agent-Hotel/
 │   ├── 012_mcp_role.sql            # Stage 7: role hotel_mcp, reads selected columns, no personal data
 │   ├── 013_web_role.sql            # Stage 6: role hotel_web, reads rooms and prices, records requests it cannot read
 │   ├── 014_mcp_oauth.sql           # Stage 8: role hotel_mcp_auth and the tables of the OAuth sign-in
-│   └── 015_wake_up_calls.sql       # Stage 3: wake-up calls, the view for the team, deleted 7 days after their time
+│   ├── 015_wake_up_calls.sql       # Stage 3: wake-up calls, the view for the team, deleted 7 days after their time
+│   ├── 016_wake_up_calls_by_nina.sql # Stage 3: phone number, attempts, limits and the functions for Nina's calls
+│   └── 017_wake_up_call_handover.sql # Stage 3: hand over when Nina reaches the wrong person
 ├── tests/
 │   ├── 01_availability.sql         # verfuegbarkeit() against the demo stays
 │   ├── 02_double_booking.sql       # Overlapping stays are refused
@@ -654,11 +713,13 @@ Voice-Agent-Hotel/
 │   ├── 08_mcp_role.sql             # What hotel_mcp may read and that it sees no personal data
 │   ├── 09_web_role.sql             # What hotel_web may do and that it cannot read a request
 │   ├── 10_mcp_oauth.sql            # hotel_mcp_auth reaches only its own schema and changes no row
-│   └── 11_wake_up_calls.sql        # What wake-up calls are refused and who may see and change them
-└── web/                            # Team area: React app with TypeScript, Vite and Tailwind CSS
+│   ├── 11_wake_up_calls.sql        # What wake-up calls are refused and who may see and change them
+│   └── 12_wake_up_calls_by_nina.sql # Allowed numbers, limits, attempts and handover of Nina's calls
+└── web/                            # Team area and hotel website: React app with TypeScript, Vite and Tailwind CSS
     └── src/
-        ├── components/             # Pages, lists and cards, with tests next to them
-        └── utils/                  # Formatting of dates, guests and status, with tests
+        ├── components/             # Team area: lists and cards, with tests next to them
+        ├── utils/                  # Formatting of dates, guests and status, with tests
+        └── website/                # Hotel website: pages, search and request form, with tests
 ```
 
 ---
@@ -673,6 +734,12 @@ Table and field names are German because the hotel team works with the data:
 | `buchungsanfrage_aufnehmen` | record a booking request |
 | `rueckruf_aufnehmen` | record a callback request |
 | `weckruf_aufnehmen` | record a wake-up call |
+| `weckruf_ergebnis` / `geweckt` | result of the wake-up call / awake |
+| `weckrufe_faellig` / `weckrufe_ans_team` | due wake-up calls / wake-up calls handed to the team |
+| `weckruf_erledigt` / `weckruf_ans_team` | close a wake-up call / hand one to the team |
+| `nina_ruft_an` / `versuche` | Nina makes the call / attempts |
+| `weckruf` / `weckanruf` | outcome of a call: wake-up call ordered / made by Nina |
+| `richtung` (`eingehend` / `ausgehend`) | direction (incoming / outgoing) |
 | `buchungsanfragen` | booking requests |
 | `rueckrufe` | callbacks |
 | `weckrufe` / `weckzeit` | wake-up calls / time of the call |

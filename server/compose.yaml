@@ -106,7 +106,7 @@ services:
       # Without a token of at least 32 characters the server does not start.
       MCP_API_TOKEN: ${MCP_API_TOKEN:-}
       # The OAuth sign-in: the password of hotel_mcp_auth from sql/014_mcp_oauth.sql
-      # and the hash of the login password from "python login.py".
+      # and the hash of the login password from "python passwords.py".
       MCP_AUTH_DB_PASSWORD: ${MCP_AUTH_DB_PASSWORD:-}
       MCP_LOGIN_PASSWORD_HASH: ${MCP_LOGIN_PASSWORD_HASH:-}
       MCP_ALLOWED_HOSTS: elmblick.benjaminblarr.de

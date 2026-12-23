@@ -9,6 +9,8 @@ BEGIN
     ASSERT has_function_privilege('hotel_app', 'weckrufe_faellig()', 'EXECUTE'), 'hotel_app muss faellige Weckrufe holen';
     ASSERT has_function_privilege('hotel_app', 'weckruf_erledigt(bigint)', 'EXECUTE'), 'hotel_app muss Weckrufe abschliessen';
     ASSERT has_function_privilege('hotel_app', 'weckrufe_ans_team()', 'EXECUTE'), 'hotel_app muss Weckrufe uebergeben';
+    ASSERT has_function_privilege('hotel_app', 'weckruf_ans_team(bigint)', 'EXECUTE'), 'hotel_app muss einen Weckruf uebergeben';
+    ASSERT NOT has_function_privilege('hotel_team', 'weckruf_ans_team(bigint)', 'EXECUTE'), 'Die Funktionen sind nur fuer den Workflow';
     ASSERT NOT has_any_column_privilege('hotel_app', 'weckrufe', 'UPDATE'), 'hotel_app aendert nur ueber die Funktionen';
     ASSERT NOT has_function_privilege('hotel_team', 'weckrufe_faellig()', 'EXECUTE'), 'Die Funktionen sind nur fuer den Workflow';
     ASSERT NOT has_function_privilege('hotel_web', 'weckrufe_faellig()', 'EXECUTE'), 'Die Funktionen sind nur fuer den Workflow';
@@ -136,6 +138,31 @@ BEGIN
     ASSERT weckruf_erledigt((SELECT id FROM weckrufe WHERE nachname = 'Vorbei')), 'Auch kurz nach der Uebergabe noch moeglich';
 END
 $$;
+DELETE FROM weckrufe;
+
+-- The wrong person answered: the number goes at once, the call stays open.
+INSERT INTO weckrufe (erstellt_am, zimmer, nachname, weckzeit, telefon, versuche, letzter_versuch_am) VALUES
+    (now() - interval '8 hours', '101', 'Falsch',     now() - interval '1 minute', '+4915100000001', 1, now() - interval '1 minute'),
+    (now() - interval '8 hours', '102', 'Unberuehrt', now() + interval '1 hour',   '+4915100000002', 0, NULL);
+
+SET LOCAL ROLE hotel_app;
+
+DO $$
+BEGIN
+    ASSERT (SELECT nachname FROM weckruf_ans_team((SELECT id FROM weckrufe WHERE nachname = 'Falsch'))) = 'Falsch',
+        'Der Weckruf muss ans Team gehen';
+    ASSERT NOT EXISTS (SELECT 1 FROM weckruf_ans_team((SELECT id FROM weckrufe WHERE nachname = 'Falsch'))),
+        'Ein zweites Mal gibt es nichts zu uebergeben';
+    ASSERT NOT EXISTS (SELECT 1 FROM weckruf_ans_team((SELECT id FROM weckrufe WHERE nachname = 'Unberuehrt'))),
+        'Ohne Versuch keine Uebergabe';
+    ASSERT (SELECT status = 'offen' AND telefon IS NULL FROM weckrufe WHERE nachname = 'Falsch'),
+        'Der Weckruf bleibt offen, die Nummer ist weg';
+    ASSERT (SELECT telefon IS NOT NULL FROM weckrufe WHERE nachname = 'Unberuehrt'),
+        'Andere Weckrufe bleiben unberuehrt';
+END
+$$;
+
+RESET ROLE;
 DELETE FROM weckrufe;
 
 -- Three due at the same time: two now, the third a minute later.

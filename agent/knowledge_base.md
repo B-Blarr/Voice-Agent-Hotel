@@ -58,6 +58,10 @@ sind erfunden. Angaben zu Anfahrt und Umgebung sind echt (geprüft am 15.10.2026
 - Gäste, die im Hotel wohnen, können bei Nina einen Weckruf bestellen, für jeden Tag ihres Aufenthalts und
   höchstens sieben Tage im Voraus.
 - Nina braucht dafür die Zimmernummer, den Nachnamen, den Tag und die Uhrzeit.
+- Nina ruft den Gast zur Weckzeit selbst an, unter der Nummer, von der er den Weckruf bestellt hat. Hebt niemand ab,
+  versucht sie es nach fünf Minuten noch einmal. Danach übernimmt das Team.
+- Bei ausländischen Telefonnummern weckt das Team.
+- Für den Weckruf wird die Telefonnummer gespeichert. Einzelheiten stehen in der Datenschutzerklärung auf der Website.
 - Einen Weckruf ändern oder absagen kann nur das Team. Nina nimmt dafür eine Rückrufbitte auf.
 
 ## Frühstück

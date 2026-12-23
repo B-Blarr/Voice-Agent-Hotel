@@ -80,15 +80,18 @@ export function PrivacyPage() {
         <p>
           Hinterlassen Sie bei Nina eine Anfrage oder einen Rückrufwunsch, wird er wie eine Anfrage
           über das Formular gespeichert, per E-Mail gemeldet und nach 30 Tagen gelöscht. Zu jedem
-          Anruf speichere ich außerdem Zeitpunkt, Dauer und einen kurzen Titel zum Inhalt, nicht
-          aber Ihre Rufnummer. Diese Angaben werden nach 90 Tagen gelöscht.
+          Anruf speichere ich außerdem Zeitpunkt, Dauer, Kosten, einen kurzen Titel zum Inhalt sowie
+          eine automatische Bewertung von Verlauf und Stimmung, nicht aber Ihre Rufnummer. Diese
+          Angaben werden nach 90 Tagen gelöscht.
         </p>
         <p>
           Bestellen Sie einen Weckruf, speichere ich Zimmernummer, Nachname, Weckzeit und die
           Rufnummer, unter der Nina Sie weckt. Die Rufnummer lösche ich aus meiner Datenbank, sobald
           Nina Sie erreicht hat oder das Team den Weckruf übernimmt, die übrigen Angaben sieben Tage
           nach der Weckzeit. Auch der Weckanruf läuft über Telnyx und ElevenLabs. Erreicht Nina Sie
-          nicht, gehen Zimmernummer, Nachname und Weckzeit per E-Mail an das Team.
+          nicht, gehen Zimmernummer, Nachname und Weckzeit per E-Mail an das Team. Diese E-Mails
+          lösche ich nach 30 Tagen. Nach einem technischen Fehler bleiben die Angaben samt Rufnummer
+          bis zu 14 Tage im Fehlerprotokoll.
         </p>
         <p>
           Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO, mein berechtigtes Interesse, Ihr Anliegen

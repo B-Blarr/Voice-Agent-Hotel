@@ -1,5 +1,5 @@
 import type { WakeUpCall, WakeUpCallStatus } from '../types';
-import { formatDateTime, formatWakeUpTime } from '../utils/format';
+import { formatDateTime, formatWakeUpCaller, formatWakeUpTime } from '../utils/format';
 import { Button } from './Button';
 
 type WakeUpCallCardProps = {
@@ -30,6 +30,7 @@ export function WakeUpCallCard({
         <p className="mt-1">
           <span className="font-medium">Zimmer {wakeUpCall.room}</span>, {wakeUpCall.last_name}
         </p>
+        {wakeUpCall.status === 'offen' && <p className="mt-1">{formatWakeUpCaller(wakeUpCall)}</p>}
         {!wakeUpCall.room_occupied && (
           <p className="mt-1 text-sm text-ink/75">
             Zimmer laut Belegung nicht belegt, bitte prüfen

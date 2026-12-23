@@ -1,0 +1,372 @@
+{
+  "name": "Elmblick Weckruf-Ergebnis",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "weckruf-ergebnis",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "65271500-54ab-5700-8a28-c1db6e575bcc",
+      "name": "Webhook",
+      "webhookId": "44f340bd-6062-5cf3-a958-72aa8c381841",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "8DDSO7wEmtNurO1o",
+          "name": "Elmblick Webhook"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body ?? {};\n\n// The ID comes from the call itself, geweckt from Nina\nconst id = String(body.weckruf_id ?? '').trim();\nconst idOk = /^\\d{1,15}$/.test(id);\nconst geweckt = { true: true, false: false }[String(body.geweckt)];\n\nreturn [{\n  json: {\n    ok: idOk && geweckt !== undefined,\n    weckruf_id: idOk ? id : null,\n    geweckt: geweckt ?? null,\n  },\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "2db8c9a1-f319-5e19-b194-98a82823752b",
+      "name": "Check request"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "f14eaf22-cf54-59ff-9dbb-0220c364bce7",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        448,
+        0
+      ],
+      "id": "a76aed52-ce98-5f1b-8e1f-0acbd50e8da2",
+      "name": "Request ok?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "5d8e1a9b-43ba-55c0-a1b0-a05e761e0f67",
+              "leftValue": "={{ $json.geweckt }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        672,
+        -112
+      ],
+      "id": "d45b35bc-1627-5876-bc8a-d3b23f8ee08e",
+      "name": "Guest awake?"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT weckruf_erledigt($1::bigint) AS gespeichert;",
+        "options": {
+          "queryReplacement": "={{ [$json.weckruf_id] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        896,
+        -224
+      ],
+      "id": "5a1b7c18-2a01-5169-8855-43f0ebb6f572",
+      "name": "Mark as done",
+      "credentials": {
+        "postgres": {
+          "id": "xU9433QDCD4sNqAz",
+          "name": "Hotel DB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT w.id IS NOT NULL AS gespeichert, w.*\nFROM (SELECT 1) AS immer_eine_zeile\nLEFT JOIN weckruf_ans_team($1::bigint) AS w ON true;",
+        "options": {
+          "queryReplacement": "={{ [$json.weckruf_id] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        896,
+        0
+      ],
+      "id": "c00ecb9e-0f92-5d7c-a6a3-169f40e37ebb",
+      "name": "Hand over to the team",
+      "credentials": {
+        "postgres": {
+          "id": "xU9433QDCD4sNqAz",
+          "name": "Hotel DB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, gespeichert: $json.gespeichert }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1120,
+        -224
+      ],
+      "id": "b970826a-2e5d-56d3-81e2-c7e02c3850e2",
+      "name": "Respond done"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, gespeichert: $json.gespeichert }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1120,
+        0
+      ],
+      "id": "176f6ea7-9325-5a04-a269-efcf61753ee2",
+      "name": "Respond handed over"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "afc97045-a13b-54c2-9b71-a27576027ae9",
+              "leftValue": "={{ $json.gespeichert }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1344,
+        0
+      ],
+      "id": "bec324f0-be8d-5315-a894-54f44050bc32",
+      "name": "Handed over?"
+    },
+    {
+      "parameters": {
+        "fromEmail": "Nina, Hotel Elmblick <nina@example.com>",
+        "toEmail": "team@example.com",
+        "subject": "=Bitte wecken: Zimmer {{ $json.zimmer }}, bestellt für {{ DateTime.fromISO($json.weckzeit instanceof Date ? $json.weckzeit.toISOString() : String($json.weckzeit)).setZone('Europe/Berlin').toFormat('HH:mm') }} Uhr",
+        "emailFormat": "text",
+        "text": "=Nina hat unter der angegebenen Nummer nicht den Gast erreicht und ruft dort nicht noch einmal an. Bitte jetzt wecken.\n\nZimmer: {{ $json.zimmer }}\nNachname: {{ $json.nachname }}\nWeckzeit: {{ DateTime.fromISO($json.weckzeit instanceof Date ? $json.weckzeit.toISOString() : String($json.weckzeit)).setZone('Europe/Berlin').toFormat('HH:mm') }} Uhr\n\nDen Weckruf danach im Teambereich als erledigt markieren.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1568,
+        -16
+      ],
+      "id": "50f2be8b-43cf-5f3e-952a-5b09d4ab10b6",
+      "name": "Email the team",
+      "webhookId": "504b31dc-5bb7-57c4-8749-add64218e797",
+      "credentials": {
+        "smtp": {
+          "id": "g14pWQza1ZgCY6l9",
+          "name": "Gmail Elmblick"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{ \"ok\": false, \"gespeichert\": false }",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        672,
+        128
+      ],
+      "id": "7fadc1f4-d211-566c-9476-0d46cabd5459",
+      "name": "Respond Invalid"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Check request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check request": {
+      "main": [
+        [
+          {
+            "node": "Request ok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request ok?": {
+      "main": [
+        [
+          {
+            "node": "Guest awake?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Invalid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guest awake?": {
+      "main": [
+        [
+          {
+            "node": "Mark as done",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Hand over to the team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark as done": {
+      "main": [
+        [
+          {
+            "node": "Respond done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hand over to the team": {
+      "main": [
+        [
+          {
+            "node": "Respond handed over",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond handed over": {
+      "main": [
+        [
+          {
+            "node": "Handed over?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Handed over?": {
+      "main": [
+        [
+          {
+            "node": "Email the team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "saveDataSuccessExecution": "none"
+  },
+  "tags": []
+}

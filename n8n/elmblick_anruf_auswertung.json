@@ -71,7 +71,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const pruefung = $input.first().json;\nconst body = $('Webhook').first().json.body;\n\n// 1. Is the signature right, and is the message fresh?\nconst echt = pruefung.v0 === 'v0=' + pruefung.berechnet;\nconst alter = Math.abs(Date.now() / 1000 - Number(pruefung.t));\nconst frisch = alter < 30 * 60;\n\nif (!echt || !frisch) {\n  return [{ json: { ok: false, grund: !echt ? 'signatur_falsch' : 'zu_alt' } }];\n}\n\n// 2. Take only the fields we store, everything else is dropped\nconst d = body.data ?? {};\nconst m = d.metadata ?? {};\nconst a = d.analysis ?? {};\n\nreturn [{\n  json: {\n    ok: true,\n    anruf_id: d.conversation_id,\n    beginn: new Date(m.start_time_unix_secs * 1000).toISOString(),\n    dauer_sek: m.call_duration_secs,\n    kosten_credits: m.cost ?? null,\n    kosten_usd: m.cost_fiat ?? null,\n    kanal: m.conversation_initiation_source ?? 'unbekannt',\n    beendet_durch: m.termination_reason ?? null,\n    erfolgreich: a.call_successful ?? null,\n    titel: a.call_summary_title ?? null,\n    stimmung: a.sentiment_analysis?.overall_label ?? null,\n  },\n}];"
+        "jsCode": "const pruefung = $input.first().json;\nconst body = $('Webhook').first().json.body;\n\n// 1. Is the signature right, and is the message fresh?\nconst echt = pruefung.v0 === 'v0=' + pruefung.berechnet;\nconst alter = Math.abs(Date.now() / 1000 - Number(pruefung.t));\nconst frisch = alter < 30 * 60;\n\nif (!echt || !frisch) {\n  return [{ json: { ok: false, grund: !echt ? 'signatur_falsch' : 'zu_alt' } }];\n}\n\n// 2. Take only the fields we store, everything else is dropped\nconst d = body.data ?? {};\nconst m = d.metadata ?? {};\nconst a = d.analysis ?? {};\n\n// Only a wake-up call that Nina makes carries the ID of a wake-up call\nconst weckruf = d.conversation_initiation_client_data?.dynamic_variables?.weckruf_id;\n\nreturn [{\n  json: {\n    ok: true,\n    anruf_id: d.conversation_id,\n    beginn: new Date(m.start_time_unix_secs * 1000).toISOString(),\n    dauer_sek: m.call_duration_secs,\n    kosten_credits: m.cost ?? null,\n    kosten_usd: m.cost_fiat ?? null,\n    richtung: weckruf ? 'ausgehend' : 'eingehend',\n    kanal: m.conversation_initiation_source ?? 'unbekannt',\n    beendet_durch: m.termination_reason ?? null,\n    erfolgreich: a.call_successful ?? null,\n    titel: a.call_summary_title ?? null,\n    stimmung: a.sentiment_analysis?.overall_label ?? null,\n  },\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -107,7 +107,8 @@
             "beendet_durch": "={{ $json.beendet_durch }}",
             "erfolgreich": "={{ $json.erfolgreich }}",
             "titel": "={{ $json.titel }}",
-            "stimmung": "={{ $json.stimmung }}"
+            "stimmung": "={{ $json.stimmung }}",
+            "richtung": "={{ $json.richtung }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -208,6 +209,15 @@
               "defaultMatch": false,
               "display": true,
               "type": "dateTime",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "richtung",
+              "displayName": "richtung",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
               "canBeUsedToMatch": true
             }
           ],

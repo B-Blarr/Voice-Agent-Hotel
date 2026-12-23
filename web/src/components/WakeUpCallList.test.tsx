@@ -13,6 +13,8 @@ function wakeUpCall(changes: Partial<WakeUpCall>): WakeUpCall {
     last_name: 'Müller',
     wake_up_at: '2026-12-23T06:30:00Z',
     room_occupied: true,
+    nina_calls: false,
+    attempts: 0,
     status: 'offen',
     ...changes,
   };
@@ -77,6 +79,21 @@ describe('WakeUpCallList', () => {
     );
 
     expect(screen.getAllByText('Überfällig')).toHaveLength(1);
+  });
+
+  it('says who makes the call and does not mark it as overdue while Nina is trying', async () => {
+    await renderList(
+      vi
+        .fn()
+        .mockResolvedValue(
+          answer([
+            wakeUpCall({ nina_calls: true, attempts: 1, wake_up_at: '2026-12-23T05:58:00Z' }),
+          ]),
+        ),
+    );
+
+    expect(screen.getByText('Nina ruft an, Versuch 1 von 2')).toBeInTheDocument();
+    expect(screen.queryByText('Überfällig')).not.toBeInTheDocument();
   });
 
   it('loads new calls every minute', async () => {

@@ -74,8 +74,8 @@ export function PrivacyPage() {
           spricht sie aus. Nina sagt zu Beginn, dass das Gespräch aufgezeichnet wird.
         </p>
         <p>
-          ElevenLabs speichert keine Tonaufnahme. Die Abschrift des Gesprächs wird dort nach 30
-          Tagen gelöscht.
+          ElevenLabs speichert keine Tonaufnahme. Die Abschrift des Gesprächs und Ihre Rufnummer
+          werden dort nach 30 Tagen gelöscht.
         </p>
         <p>
           Hinterlassen Sie bei Nina eine Anfrage oder einen Rückrufwunsch, wird er wie eine Anfrage
@@ -84,8 +84,11 @@ export function PrivacyPage() {
           aber Ihre Rufnummer. Diese Angaben werden nach 90 Tagen gelöscht.
         </p>
         <p>
-          Bestellen Sie einen Weckruf, speichere ich Zimmernummer, Nachname und Weckzeit. Diese
-          Angaben werden sieben Tage nach der Weckzeit gelöscht.
+          Bestellen Sie einen Weckruf, speichere ich Zimmernummer, Nachname, Weckzeit und die
+          Rufnummer, unter der Nina Sie weckt. Die Rufnummer lösche ich aus meiner Datenbank, sobald
+          Nina Sie erreicht hat oder das Team den Weckruf übernimmt, die übrigen Angaben sieben Tage
+          nach der Weckzeit. Auch der Weckanruf läuft über Telnyx und ElevenLabs. Erreicht Nina Sie
+          nicht, gehen Zimmernummer, Nachname und Weckzeit per E-Mail an das Team.
         </p>
         <p>
           Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO, mein berechtigtes Interesse, Ihr Anliegen

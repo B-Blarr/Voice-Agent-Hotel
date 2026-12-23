@@ -14,6 +14,7 @@ pytestmark = pytest.mark.anyio
 
 GUEST_NAME = "Anna Beispiel"
 GUEST_PHONE = "+49 000 0000099"
+WAKE_UP_PHONE = "+4915100000001"
 
 
 @pytest.fixture
@@ -35,14 +36,16 @@ def hotel_rows():
         connection.execute(
             """
             INSERT INTO anrufe
-                (anruf_id, beginn, dauer_sek, kosten_usd, kanal, erfolgreich, titel)
+                (anruf_id, beginn, dauer_sek, kosten_usd, kanal, erfolgreich, titel, richtung)
             VALUES
                 ('conv_test_mcp_1', now() - interval '1 hour', 120, 0.20, 'sip_trunk', 'success',
-                 'Anna Beispiel fragt nach einem Doppelzimmer'),
+                 'Anna Beispiel fragt nach einem Doppelzimmer', 'eingehend'),
                 ('conv_test_mcp_2', now() - interval '2 hours', 60, 0.10, 'sip_trunk', 'failure',
-                 'Anna Beispiel bittet um Rueckruf'),
+                 'Anna Beispiel bittet um Rueckruf', 'eingehend'),
                 ('conv_test_mcp_3', now() - interval '3 hours', 45, 0.05, 'sip_trunk', 'success',
-                 'Anna Beispiel bestellt einen Weckruf')
+                 'Anna Beispiel bestellt einen Weckruf', 'eingehend'),
+                ('conv_test_mcp_4', now() - interval '4 hours', 20, 0.02, 'sip_trunk', 'success',
+                 'Nina weckt Anna Beispiel', 'ausgehend')
             """
         )
         connection.execute(
@@ -63,11 +66,11 @@ def hotel_rows():
         )
         connection.execute(
             """
-            INSERT INTO weckrufe (erstellt_am, zimmer, nachname, weckzeit, anruf_id)
+            INSERT INTO weckrufe (erstellt_am, zimmer, nachname, weckzeit, anruf_id, telefon)
             VALUES (now() - interval '3 hours', '101', %s, now() - interval '1 hour',
-                    'conv_test_mcp_3')
+                    'conv_test_mcp_3', %s)
             """,
-            (GUEST_NAME,),
+            (GUEST_NAME, WAKE_UP_PHONE),
         )
         yield
         connection.execute("DELETE FROM weckrufe WHERE anruf_id LIKE 'conv_test_mcp_%'")
@@ -80,6 +83,7 @@ def assert_no_personal_data(result):
     text = json.dumps(result.structured_content, default=str)
     assert GUEST_NAME not in text
     assert GUEST_PHONE not in text
+    assert WAKE_UP_PHONE not in text
     assert "Waldblick" not in text
 
 
@@ -108,7 +112,14 @@ async def test_call_statistics_counts_ratings_and_outcomes(hotel_rows):
     assert statistics["booking_requests"] >= 1
     assert statistics["callbacks"] >= 1
     assert statistics["wake_up_calls"] >= 1
-    outcomes = ("booking_requests", "callbacks", "wake_up_calls", "information_only")
+    assert statistics["wake_up_calls_made"] >= 1
+    outcomes = (
+        "booking_requests",
+        "callbacks",
+        "wake_up_calls",
+        "wake_up_calls_made",
+        "information_only",
+    )
     assert sum(statistics[outcome] for outcome in outcomes) == statistics["calls"]
     assert statistics["calls_with_cost"] >= 3
     assert statistics["cost_usd"] >= 0.3

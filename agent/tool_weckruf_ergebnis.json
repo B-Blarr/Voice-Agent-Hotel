@@ -1,0 +1,72 @@
+{
+  "type": "webhook",
+  "name": "weckruf_ergebnis",
+  "description": "Meldet das Ergebnis eines Weckanrufs. Einmal aufrufen, sobald klar ist, ob der Gast wach ist oder ob du die falsche Person erreicht hast. Nicht aufrufen, wenn niemand etwas sagt oder sich eine Mailbox meldet.",
+  "disable_interruptions": false,
+  "interruption_mode": "allow",
+  "force_pre_tool_speech": false,
+  "pre_tool_speech": "off",
+  "tool_call_sound": null,
+  "tool_call_sound_behavior": "auto",
+  "tool_error_handling_mode": "auto",
+  "execution_mode": "immediate",
+  "follow_redirects": false,
+  "follow_redirects_allowed_domains": [],
+  "api_schema": {
+    "url": "https://n8n.benjaminblarr.de/webhook/weckruf-ergebnis",
+    "method": "POST",
+    "path_params_schema": [],
+    "query_params_schema": [],
+    "request_body_schema": {
+      "id": "body",
+      "type": "object",
+      "description": "Das Ergebnis des Weckanrufs.",
+      "properties": [
+        {
+          "id": "geweckt",
+          "type": "boolean",
+          "value_type": "llm_prompt",
+          "description": "true, wenn der Gast auf den Weckruf reagiert hat. false, wenn die Person keinen Weckruf bestellt hat, die falsche ist oder keine Anrufe mehr möchte.",
+          "dynamic_variable": "",
+          "constant_value": "",
+          "enum": null,
+          "is_system_provided": false,
+          "required": true
+        },
+        {
+          "id": "weckruf_id",
+          "type": "string",
+          "value_type": "dynamic_variable",
+          "description": "",
+          "dynamic_variable": "weckruf_id",
+          "constant_value": "",
+          "enum": null,
+          "is_system_provided": false,
+          "required": true
+        }
+      ],
+      "required": false,
+      "dynamic_variable": "",
+      "value_type": "llm_prompt"
+    },
+    "request_headers": [
+      {
+        "type": "secret",
+        "name": "X-Elmblick-Key",
+        "secret_id": "<your-elevenlabs-secret-id>"
+      }
+    ],
+    "content_type": "application/json",
+    "auth_connection": null,
+    "mtls_auth_connection": null,
+    "response_filter": null
+  },
+  "assignments": [],
+  "response_timeout_secs": 10,
+  "dynamic_variables": {
+    "dynamic_variable_placeholders": {
+      "weckruf_id": "0"
+    }
+  },
+  "response_mocks": []
+}

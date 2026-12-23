@@ -1,0 +1,270 @@
+{
+  "name": "Elmblick Weckanruf",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 * * * * *"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "c2a2529b-ae68-547e-b437-55a336c9f1b9",
+      "name": "Every minute"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM weckrufe_ans_team();",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        224,
+        -112
+      ],
+      "id": "19353766-305d-523f-833c-5a16faa76dfb",
+      "name": "Hand over to the team",
+      "credentials": {
+        "postgres": {
+          "id": "xU9433QDCD4sNqAz",
+          "name": "Hotel DB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "Nina, Hotel Elmblick <nina@example.com>",
+        "toEmail": "team@example.com",
+        "subject": "=Bitte wecken: Zimmer {{ $json.zimmer }}, bestellt für {{ DateTime.fromISO($json.weckzeit instanceof Date ? $json.weckzeit.toISOString() : String($json.weckzeit)).setZone('Europe/Berlin').toFormat('HH:mm') }} Uhr",
+        "emailFormat": "text",
+        "text": "={{ $json.versuche > 0 ? 'Nina hat den Gast nicht erreicht (Versuche: ' + $json.versuche + ').' : 'Nina konnte den Gast nicht anrufen.' }} Bitte jetzt wecken.\n\nZimmer: {{ $json.zimmer }}\nNachname: {{ $json.nachname }}\nWeckzeit: {{ DateTime.fromISO($json.weckzeit instanceof Date ? $json.weckzeit.toISOString() : String($json.weckzeit)).setZone('Europe/Berlin').toFormat('HH:mm') }} Uhr\n\nDen Weckruf danach im Teambereich als erledigt markieren.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        448,
+        -112
+      ],
+      "id": "ed28fa02-bf98-57b1-b391-9708ca231239",
+      "name": "Email the team",
+      "webhookId": "f7148a27-06e8-5fe2-9c9b-7edbd33211b6",
+      "credentials": {
+        "smtp": {
+          "id": "g14pWQza1ZgCY6l9",
+          "name": "Gmail Elmblick"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM weckrufe_faellig();",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        224,
+        112
+      ],
+      "id": "81f12889-68a8-5f94-9de8-e52625ccad36",
+      "name": "Take due calls",
+      "credentials": {
+        "postgres": {
+          "id": "xU9433QDCD4sNqAz",
+          "name": "Hotel DB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Spoken German, so the voice says \"halb sieben\" instead of reading digits\nconst EINER = ['', 'ein', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf', 'zwölf',\n  'dreizehn', 'vierzehn', 'fünfzehn', 'sechzehn', 'siebzehn', 'achtzehn', 'neunzehn'];\nconst ZEHNER = ['', '', 'zwanzig', 'dreißig', 'vierzig', 'fünfzig'];\n\nconst zahl = (n) => {\n  if (n === 0) return 'null';\n  if (n === 1) return 'eins';\n  if (n < 20) return EINER[n];\n  const einer = n % 10;\n  return (einer ? EINER[einer] + 'und' : '') + ZEHNER[Math.floor(n / 10)];\n};\n\nconst gesprochen = (stunde, minute) => {\n  if (minute === 30) return `halb ${zahl((stunde % 12) + 1)}`;\n  const uhr = `${stunde === 1 ? 'ein' : zahl(stunde)} Uhr`;\n  return minute === 0 ? uhr : `${uhr} ${zahl(minute)}`;\n};\n\n// The second attempt comes later, so Nina names the current time\nconst jetzt = DateTime.now().setZone('Europe/Berlin');\nconst gruss = jetzt.hour < 11 ? 'Guten Morgen' : jetzt.hour < 18 ? 'Guten Tag' : 'Guten Abend';\n\nreturn $input.all().map((item) => ({\n  json: {\n    agent_id: '<your-wake-up-agent-id>',\n    agent_phone_number_id: '<your-phone-number-id>',\n    to_number: item.json.telefon,\n    async: true,\n    conversation_initiation_client_data: {\n      dynamic_variables: {\n        weckruf_id: String(item.json.id),\n        gruss,\n        uhrzeit: gesprochen(jetzt.hour, jetzt.minute),\n      },\n    },\n  },\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        112
+      ],
+      "id": "968083f2-4441-50bf-8a7a-52be61687573",
+      "name": "Prepare call"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.elevenlabs.io/v1/convai/sip-trunk/outbound-call",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        672,
+        112
+      ],
+      "id": "5854a175-d313-557d-b368-2542707133d0",
+      "name": "Call the guest",
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "elevenlabs-api",
+          "name": "ElevenLabs API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "cf3fcf7a-9dc6-5b2a-a9e6-ba33542616bb",
+              "leftValue": "={{ $json.success === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        896,
+        112
+      ],
+      "id": "3978b4c7-39f5-5107-92d8-700cc6dad462",
+      "name": "Call accepted?"
+    },
+    {
+      "parameters": {
+        "errorMessage": "ElevenLabs did not accept the call. Nina tries again after five minutes, then the team takes over."
+      },
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        224
+      ],
+      "id": "6b5a0c85-cee0-5e24-8a00-f2e842f71d66",
+      "name": "Report failed call"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Every minute": {
+      "main": [
+        [
+          {
+            "node": "Hand over to the team",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Take due calls",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hand over to the team": {
+      "main": [
+        [
+          {
+            "node": "Email the team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Take due calls": {
+      "main": [
+        [
+          {
+            "node": "Prepare call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare call": {
+      "main": [
+        [
+          {
+            "node": "Call the guest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call the guest": {
+      "main": [
+        [
+          {
+            "node": "Call accepted?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Report failed call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call accepted?": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Report failed call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "saveDataSuccessExecution": "none"
+  },
+  "tags": []
+}

@@ -27,7 +27,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const body = $input.first().json.body ?? {};\nconst fehler = [];\n\n// Text fields: trimmed, or null when empty\nconst text = (v) => {\n  const t = String(v ?? '').trim();\n  return t === '' ? null : t;\n};\n\nconst zimmer = text(body.zimmer);\nconst nachname = text(body.nachname);\nconst datum = text(body.datum);\n// 6:30 counts as 06:30\nconst uhrzeit = text(body.uhrzeit)?.replace(/^(\\d):/, '0$1:') ?? null;\n\n// Room numbers are digits only, the database checks whether the room exists\nif (!zimmer || !/^\\d{1,4}$/.test(zimmer)) fehler.push('zimmer');\nif (!nachname || nachname.length > 100) fehler.push('nachname');\n\n// Date and time as the hotel means them: 2026-12-18 and 06:30 in German time\nconst zeitOk = /^\\d{4}-\\d{2}-\\d{2}$/.test(datum ?? '') && /^([01]\\d|2[0-3]):[0-5]\\d$/.test(uhrzeit ?? '');\nconst weckzeit = zeitOk\n  ? DateTime.fromISO(`${datum}T${uhrzeit}`, { zone: 'Europe/Berlin' })\n  : null;\n\n// A time that does not exist, like 02:30 when the clocks go forward, is refused\nif (!weckzeit || !weckzeit.isValid || weckzeit.toFormat(\"yyyy-MM-dd'T'HH:mm\") !== `${datum}T${uhrzeit}`) {\n  fehler.push('datum_oder_uhrzeit');\n} else {\n  const jetzt = DateTime.now();\n  if (weckzeit <= jetzt) fehler.push('weckzeit_vorbei');\n  if (weckzeit > jetzt.plus({ days: 7 })) fehler.push('weckzeit_mehr_als_7_tage');\n}\n\nreturn [{\n  json: {\n    ok: fehler.length === 0,\n    fehler,\n    zimmer,\n    nachname,\n    weckzeit: weckzeit?.isValid ? weckzeit.toISO() : null,\n    anruf_id: text(body.anruf_id) ?? '',\n  },\n}];"
+        "jsCode": "const body = $input.first().json.body ?? {};\nconst fehler = [];\n\n// Text fields: trimmed, or null when empty\nconst text = (v) => {\n  const t = String(v ?? '').trim();\n  return t === '' ? null : t;\n};\n\nconst zimmer = text(body.zimmer);\nconst nachname = text(body.nachname);\nconst datum = text(body.datum);\n// 6:30 counts as 06:30\nconst uhrzeit = text(body.uhrzeit)?.replace(/^(\\d):/, '0$1:') ?? null;\n\n// Room numbers are digits only, the database checks whether the room exists\nif (!zimmer || !/^\\d{1,4}$/.test(zimmer)) fehler.push('zimmer');\nif (!nachname || nachname.length > 100) fehler.push('nachname');\n\n// Date and time as the hotel means them: 2026-12-18 and 06:30 in German time\nconst zeitOk = /^\\d{4}-\\d{2}-\\d{2}$/.test(datum ?? '') && /^([01]\\d|2[0-3]):[0-5]\\d$/.test(uhrzeit ?? '');\nconst weckzeit = zeitOk\n  ? DateTime.fromISO(`${datum}T${uhrzeit}`, { zone: 'Europe/Berlin' })\n  : null;\n\n// A time that does not exist, like 02:30 when the clocks go forward, is refused\nif (!weckzeit || !weckzeit.isValid || weckzeit.toFormat(\"yyyy-MM-dd'T'HH:mm\") !== `${datum}T${uhrzeit}`) {\n  fehler.push('datum_oder_uhrzeit');\n} else {\n  const jetzt = DateTime.now();\n  if (weckzeit <= jetzt) fehler.push('weckzeit_vorbei');\n  if (weckzeit > jetzt.plus({ days: 7 })) fehler.push('weckzeit_mehr_als_7_tage');\n}\n\n// Phone numbers as +49..., whatever way they are written\nconst nummer = (v) => (text(v) ?? '').replace(/[\\s()\\/.-]/g, '').replace(/^00/, '+').replace(/^0/, '+49');\nconst DEUTSCH = /^\\+49(1[5-7]\\d{8,9}|(?!700|800|900)[2-9]\\d{5,11})$/;\n\n// Nina calls the number the guest is calling from. If it is withheld, she asks\n// for one. Without a German number the team makes the call.\nconst anrufer = nummer(body.anrufer_nummer);\nconst genannt = nummer(body.telefon);\nlet telefon = null;\nif (/^\\+?\\d+$/.test(anrufer)) {\n  telefon = DEUTSCH.test(anrufer) ? anrufer : null;\n} else if (DEUTSCH.test(genannt)) {\n  telefon = genannt;\n} else if ('anrufer_nummer' in body && !/^(keine|\\+(?!49)\\d+)$/i.test(genannt)) {\n  fehler.push(genannt === '' ? 'telefonnummer_fehlt' : 'telefonnummer_ungueltig');\n}\n\nreturn [{\n  json: {\n    ok: fehler.length === 0,\n    fehler,\n    zimmer,\n    nachname,\n    weckzeit: weckzeit?.isValid ? weckzeit.toISO() : null,\n    telefon: telefon ?? '',\n    anruf_id: text(body.anruf_id) ?? '',\n  },\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -75,9 +75,9 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "WITH zimmer_da AS (\n    SELECT EXISTS (SELECT 1 FROM zimmer WHERE nummer = $1) AS da\n), neu AS (\n    INSERT INTO weckrufe (zimmer, nachname, weckzeit, anruf_id)\n    SELECT $1, $2, $3::timestamptz, nullif($4, '')\n    FROM zimmer_da\n    WHERE da\n    ON CONFLICT (zimmer, weckzeit) WHERE status <> 'storniert' DO NOTHING\n    RETURNING id\n)\nSELECT (SELECT da FROM zimmer_da) AS zimmer_bekannt,\n       (SELECT id FROM neu) AS id;",
+        "query": "WITH zimmer_da AS (\n    SELECT EXISTS (SELECT 1 FROM zimmer WHERE nummer = $1) AS da\n), neu AS (\n    INSERT INTO weckrufe (zimmer, nachname, weckzeit, anruf_id, telefon)\n    SELECT $1, $2, $3::timestamptz, nullif($4, ''), nullif($5, '')\n    FROM zimmer_da\n    WHERE da\n    ON CONFLICT (zimmer, weckzeit) WHERE status <> 'storniert' DO NOTHING\n    RETURNING id, telefon IS NOT NULL AS nina_ruft_an\n)\nSELECT (SELECT da FROM zimmer_da) AS zimmer_bekannt,\n       (SELECT id FROM neu) AS id,\n       coalesce(\n           (SELECT nina_ruft_an FROM neu),\n           (SELECT telefon IS NOT NULL FROM weckrufe\n            WHERE zimmer = $1 AND weckzeit = $3::timestamptz AND status <> 'storniert'),\n           false\n       ) AS nina_ruft_an;",
         "options": {
-          "queryReplacement": "={{ [$json.zimmer, $json.nachname, $json.weckzeit, $json.anruf_id] }}"
+          "queryReplacement": "={{ [$json.zimmer, $json.nachname, $json.weckzeit, $json.anruf_id, $json.telefon] }}"
         }
       },
       "type": "n8n-nodes-base.postgres",
@@ -98,7 +98,7 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ JSON.stringify($json.zimmer_bekannt ? { ok: true, gespeichert: true, schon_notiert: $json.id === null } : { ok: false, gespeichert: false, fehler: ['zimmer_unbekannt'] }) }}",
+        "responseBody": "={{ JSON.stringify($json.zimmer_bekannt ? { ok: true, gespeichert: true, schon_notiert: $json.id === null, nina_ruft_an: $json.nina_ruft_an } : { ok: false, gespeichert: false, fehler: ['zimmer_unbekannt'] }) }}",
         "options": {}
       },
       "type": "n8n-nodes-base.respondToWebhook",
@@ -183,7 +183,8 @@
   "active": false,
   "settings": {
     "executionOrder": "v1",
-    "binaryMode": "separate"
+    "binaryMode": "separate",
+    "saveDataSuccessExecution": "none"
   },
   "tags": []
 }
